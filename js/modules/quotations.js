@@ -179,19 +179,35 @@ const Quotations = (() => {
     const body = UI.openSheet(`
       <div class="sheet-title">Manual Item<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
       <form id="manual-form">
-        <div class="field"><label>Description</label><input required name="name" placeholder="Labor charges" /></div>
+        <div class="field"><label>Description</label><input required name="name" placeholder="Labor charges / Custom tile" /></div>
         <div class="field-row">
           <div class="field"><label>Price</label><input required name="price" type="number" step="0.01" placeholder="0.00" /></div>
-          <div class="field"><label>Qty</label><input name="qty" type="number" value="1" min="1" /></div>
+          <div class="field">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label>Qty</label>
+              <button type="button" class="btn btn-sm btn-ghost text-primary" id="calc-trigger-btn" style="font-size:11px; padding:0 4px; margin-bottom:2px;">📐 Area Calc</button>
+            </div>
+            <input name="qty" id="manual-qty-input" type="number" step="0.01" value="1" min="0.01" />
+          </div>
         </div>
-        <div class="field"><label>Unit</label><input name="unit" placeholder="pc, sqft, bag" value="pc" /></div>
+        <div class="field"><label>Unit</label><input name="unit" id="manual-unit-input" placeholder="pc, sqft, bag" value="pc" /></div>
         <button type="submit" class="btn btn-primary btn-block">Add to Quote</button>
       </form>`);
+
+    let pendingCalcDetails = null;
+    body.querySelector('#calc-trigger-btn').addEventListener('click', () => {
+      CalculatorModal.open((totalSqft, calcDetails) => {
+        body.querySelector('#manual-qty-input').value = totalSqft;
+        body.querySelector('#manual-unit-input').value = 'sqft';
+        if (calcDetails) pendingCalcDetails = calcDetails;
+      });
+    });
+
     body.querySelector('#manual-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const d = Object.fromEntries(fd.entries());
-      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc' });
+      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', calcDetails: pendingCalcDetails });
       UI.closeSheet();
       updateFloatingCart();
       UI.toast(`Added manual item: ${d.name}`);
@@ -276,10 +292,13 @@ const Quotations = (() => {
               <span style="font-size:12px; color:var(--c-ink-soft);">Price:</span>
               <input type="number" data-drawer-price-idx="${i}" value="${l.price}" style="width:80px; padding:6px 8px; border-radius:8px; border:1px solid var(--c-line); font-size:13px; font-weight:700;" />
             </div>
-            <div class="qty-stepper" style="border:1.5px solid var(--c-line); border-radius:10px; display:inline-flex; align-items:center;">
-              <button data-drawer-dec="${i}" style="border:none; background:transparent; padding:6px 12px; font-weight:800;">−</button>
-              <input type="number" data-drawer-qty-idx="${i}" value="${l.qty}" style="width:34px; text-align:center; border:none; background:transparent; font-size:13.5px; font-weight:700;" />
-              <button data-drawer-inc="${i}" style="border:none; background:transparent; padding:6px 12px; font-weight:800;">+</button>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="btn btn-sm btn-ghost text-primary" data-drawer-calc="${i}" style="padding:2px 6px; font-size:11px;">📐 Calc</button>
+              <div class="qty-stepper" style="border:1.5px solid var(--c-line); border-radius:10px; display:inline-flex; align-items:center;">
+                <button data-drawer-dec="${i}" style="border:none; background:transparent; padding:6px 10px; font-weight:800;">−</button>
+                <input type="number" step="0.01" data-drawer-qty-idx="${i}" value="${l.qty}" style="width:45px; text-align:center; border:none; background:transparent; font-size:13.5px; font-weight:700;" />
+                <button data-drawer-inc="${i}" style="border:none; background:transparent; padding:6px 10px; font-weight:800;">+</button>
+              </div>
             </div>
           </div>
         </div>
@@ -296,9 +315,24 @@ const Quotations = (() => {
       container.querySelectorAll('input[data-drawer-qty-idx]').forEach(input => {
         input.addEventListener('input', (e) => {
           const idx = Number(e.target.dataset.drawerQtyIdx);
-          cart[idx].qty = Math.max(1, GH.toNum(e.target.value, 1));
+          cart[idx].qty = Math.max(0.01, GH.toNum(e.target.value, 1));
           updateDrawerTotals();
           updateFloatingCart();
+        });
+      });
+      container.querySelectorAll('[data-drawer-calc]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = Number(e.currentTarget.dataset.drawerCalc);
+          CalculatorModal.open((totalSqft, calcDetails) => {
+            cart[idx].qty = totalSqft;
+            cart[idx].unit = 'sqft';
+            if (calcDetails) {
+              cart[idx].calcDetails = calcDetails;
+            }
+            renderDrawerLines();
+            updateDrawerTotals();
+            updateFloatingCart();
+          });
         });
       });
     }
@@ -389,7 +423,7 @@ const Quotations = (() => {
       status: 'pending',
       notes: GH.$('#quote-notes') ? GH.$('#quote-notes').value : ''
     };
-    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, discount: l.discount || 0 }));
+    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, discount: l.discount || 0, calcDetails: l.calcDetails || null }));
     const quoteId = await Repo.createQuotation(quote, items);
     UI.closeLoading();
     UI.closeSheet();
@@ -542,6 +576,13 @@ const Quotations = (() => {
                 <td style="padding:8px 0; line-height:1.4;">
                   <div style="font-weight:700; color:#000;">${GH.escapeHtml(it.name)}</div>
                   <div style="font-size:11px; color:#666;">${it.qty} <span style="font-size:9px;">${GH.escapeHtml(it.unit || 'pc')}</span> x ${Fmt.money(it.price)} <span style="font-size:9px;">/${GH.escapeHtml(it.unit || 'pc')}</span></div>
+                  ${it.calcDetails ? `
+                    <div style="margin-top:6px; margin-bottom:4px; padding:6px; background:#fffbf0; border:1px solid #ffd8a8; border-radius:6px; font-size:10px; color:#c77600;">
+                      ${it.calcDetails.areas && it.calcDetails.areas.length ? `<div style="margin-bottom:2px;"><strong style="color:#d9480f">Areas:</strong> ${it.calcDetails.areas.map(a => `${GH.escapeHtml(a.label||'Area')} (${a.l}x${a.w})`).join(', ')}</div>` : ''}
+                      ${it.calcDetails.deducts && it.calcDetails.deducts.length ? `<div style="margin-bottom:2px;"><strong style="color:#d9480f">Deductions:</strong> ${it.calcDetails.deducts.map(d => `${GH.escapeHtml(d.label||'Cut')} (${d.l}x${d.w})`).join(', ')}</div>` : ''}
+                      ${it.calcDetails.waste ? `<div><strong style="color:#d9480f">Wastage:</strong> +${it.calcDetails.waste}%</div>` : ''}
+                    </div>
+                  ` : ''}
                 </td>
                 <td style="text-align:right; padding:8px 0; font-weight:700; vertical-align:middle; color:#000;">${Fmt.money(it.price * it.qty)}</td>
               </tr>`).join('')}
@@ -574,7 +615,8 @@ const Quotations = (() => {
         <div style="text-align:center; font-size:10px; color:#888; margin-top:8px; border-top:1px dashed #eee; padding-top:6px;">Software Developed By: D POS Technologies - 03286575000</div>
       </div>
       
-      <button class="btn btn-outline btn-block" style="margin-top:20px;" onclick="window.print()">Print (Thermal)</button>
+      <button class="btn btn-primary btn-block" style="margin-top:20px; font-weight:800; font-size:15px; background:linear-gradient(135deg, var(--c-primary), #2563EB); border:none;" onclick="Quotations.convertToBill(${quote.id})">🔄 Convert to Official Bill</button>
+      <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="window.print()">Print (Thermal)</button>
       <button class="btn btn-brass btn-block" style="margin-top:10px;" onclick="Quotations.downloadA4Pdf(${quote.id})">Download Professional A4 PDF</button>
     `;
 
@@ -640,10 +682,19 @@ const Quotations = (() => {
         <tbody>
           ${items.map(it => `
             <tr style="border-bottom:1px solid #E2E8F0;">
-              <td style="padding:12px; font-size:14px;">${GH.escapeHtml(it.name)}</td>
-              <td style="padding:12px; text-align:center; font-size:14px;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
-              <td style="padding:12px; text-align:right; font-size:14px;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
-              <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(it.price * it.qty)}</td>
+              <td style="padding:12px; font-size:14px; vertical-align:top;">
+                <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
+                ${it.calcDetails ? `
+                  <div style="margin-top:6px; padding:8px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; font-size:12px; color:#475569;">
+                    ${it.calcDetails.areas && it.calcDetails.areas.length ? `<div style="margin-bottom:3px;"><strong style="color:#1E3A8A;">Areas:</strong> ${it.calcDetails.areas.map(a => `${GH.escapeHtml(a.label||'Area')} (${a.l}x${a.w})`).join(', ')}</div>` : ''}
+                    ${it.calcDetails.deducts && it.calcDetails.deducts.length ? `<div style="margin-bottom:3px;"><strong style="color:#1E3A8A;">Deductions:</strong> ${it.calcDetails.deducts.map(d => `${GH.escapeHtml(d.label||'Cut')} (${d.l}x${d.w})`).join(', ')}</div>` : ''}
+                    ${it.calcDetails.waste ? `<div><strong style="color:#1E3A8A;">Wastage:</strong> +${it.calcDetails.waste}%</div>` : ''}
+                  </div>
+                ` : ''}
+              </td>
+              <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
+              <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
+              <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -743,9 +794,25 @@ const Quotations = (() => {
     } catch (e) { UI.closeLoading(); UI.error('Could not share quotation'); }
   }
 
+  async function convertToBill(quoteId) {
+    const ok = await UI.confirm({
+      title: 'Convert to Bill?',
+      text: 'This will load all items from this quotation into a new Bill ready for checkout.',
+      confirmText: 'Convert Now'
+    });
+    if (!ok) return;
+    try {
+      await db.quotations.update(Number(quoteId), { status: 'converted' });
+      UI.success('Quotation converted');
+      Router.navigate(`/billing/new?quoteId=${quoteId}`);
+    } catch (e) {
+      UI.error('Could not convert quotation');
+    }
+  }
+
   return {
     renderList, renderDetail, renderNew, pickCustomer, clearCustomer, openManualAdd, openSaveSheet,
-    openScanner, closeScanner, addProductToCart, openCartDrawer, downloadA4Pdf, sharePdf, executeShare
+    openScanner, closeScanner, addProductToCart, openCartDrawer, downloadA4Pdf, sharePdf, executeShare, convertToBill
   };
 })();
 

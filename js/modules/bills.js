@@ -75,6 +75,13 @@ const BillView = (() => {
                 <td style="padding:8px 0; line-height:1.4;">
                   <div style="font-weight:700; color:#000;">${GH.escapeHtml(it.name)}</div>
                   <div style="font-size:11px; color:#666;">${it.qty} <span style="font-size:9px;">${GH.escapeHtml(it.unit || 'pc')}</span> x ${Fmt.money(it.price)} <span style="font-size:9px;">/${GH.escapeHtml(it.unit || 'pc')}</span></div>
+                  ${it.calcDetails ? `
+                    <div style="margin-top:6px; margin-bottom:4px; padding:6px; background:#fffbf0; border:1px solid #ffd8a8; border-radius:6px; font-size:10px; color:#c77600;">
+                      ${it.calcDetails.areas && it.calcDetails.areas.length ? `<div style="margin-bottom:2px;"><strong style="color:#d9480f">Areas:</strong> ${it.calcDetails.areas.map(a => `${GH.escapeHtml(a.label||'Area')} (${a.l}x${a.w})`).join(', ')}</div>` : ''}
+                      ${it.calcDetails.deducts && it.calcDetails.deducts.length ? `<div style="margin-bottom:2px;"><strong style="color:#d9480f">Deductions:</strong> ${it.calcDetails.deducts.map(d => `${GH.escapeHtml(d.label||'Cut')} (${d.l}x${d.w})`).join(', ')}</div>` : ''}
+                      ${it.calcDetails.waste ? `<div><strong style="color:#d9480f">Wastage:</strong> +${it.calcDetails.waste}%</div>` : ''}
+                    </div>
+                  ` : ''}
                 </td>
                 <td style="text-align:right; padding:8px 0; font-weight:700; vertical-align:middle; color:#000;">${Fmt.money(it.price * it.qty)}</td>
               </tr>`).join('')}
@@ -229,10 +236,19 @@ const BillView = (() => {
         <tbody>
           ${items.map(it => `
             <tr style="border-bottom:1px solid #E2E8F0;">
-              <td style="padding:12px; font-size:14px;">${GH.escapeHtml(it.name)}</td>
-              <td style="padding:12px; text-align:center; font-size:14px;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
-              <td style="padding:12px; text-align:right; font-size:14px;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
-              <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(it.price * it.qty)}</td>
+              <td style="padding:12px; font-size:14px; vertical-align:top;">
+                <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
+                ${it.calcDetails ? `
+                  <div style="margin-top:6px; padding:8px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; font-size:12px; color:#475569;">
+                    ${it.calcDetails.areas && it.calcDetails.areas.length ? `<div style="margin-bottom:3px;"><strong style="color:#1E3A8A;">Areas:</strong> ${it.calcDetails.areas.map(a => `${GH.escapeHtml(a.label||'Area')} (${a.l}x${a.w})`).join(', ')}</div>` : ''}
+                    ${it.calcDetails.deducts && it.calcDetails.deducts.length ? `<div style="margin-bottom:3px;"><strong style="color:#1E3A8A;">Deductions:</strong> ${it.calcDetails.deducts.map(d => `${GH.escapeHtml(d.label||'Cut')} (${d.l}x${d.w})`).join(', ')}</div>` : ''}
+                    ${it.calcDetails.waste ? `<div><strong style="color:#1E3A8A;">Wastage:</strong> +${it.calcDetails.waste}%</div>` : ''}
+                  </div>
+                ` : ''}
+              </td>
+              <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
+              <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
+              <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
             </tr>
           `).join('')}
         </tbody>

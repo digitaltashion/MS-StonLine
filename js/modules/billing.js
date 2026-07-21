@@ -67,7 +67,25 @@ const Billing = (() => {
     allProducts = await Repo.listProducts();
     fuse = new Fuse(allProducts, { keys: ['name', 'barcode'], threshold: 0.3 });
 
-    if (params.customerId) {
+    if (params.quoteId) {
+      const quote = await Repo.getQuotation(Number(params.quoteId));
+      if (quote) {
+        if (quote.customerId) selectedCustomer = await Repo.getCustomer(quote.customerId);
+        if (quote.siteId) selectedSite = await Repo.getSite(quote.siteId);
+        discountAmt = quote.discount || 0;
+        if (quote.tax !== undefined) taxPct = quote.tax;
+        const qItems = await Repo.getQuotationItems(quote.id);
+        cart = qItems.map(it => ({
+          productId: it.productId || null,
+          name: it.name,
+          price: it.price,
+          qty: it.qty,
+          discount: it.discount || 0,
+          unit: it.unit || 'pc',
+          calcDetails: it.calcDetails || null
+        }));
+      }
+    } else if (params.customerId) {
       selectedCustomer = await Repo.getCustomer(Number(params.customerId));
       if (params.siteId) selectedSite = await Repo.getSite(Number(params.siteId));
     }
@@ -181,19 +199,35 @@ const Billing = (() => {
     const body = UI.openSheet(`
       <div class="sheet-title">Manual Item<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
       <form id="manual-form">
-        <div class="field"><label>Description</label><input required name="name" placeholder="Labor charges" /></div>
+        <div class="field"><label>Description</label><input required name="name" placeholder="Labor charges / Custom tile" /></div>
         <div class="field-row">
           <div class="field"><label>Price</label><input required name="price" type="number" step="0.01" placeholder="0.00" /></div>
-          <div class="field"><label>Qty</label><input name="qty" type="number" value="1" min="1" /></div>
+          <div class="field">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <label>Qty</label>
+              <button type="button" class="btn btn-sm btn-ghost text-primary" id="calc-trigger-btn" style="font-size:11px; padding:0 4px; margin-bottom:2px;">📐 Area Calc</button>
+            </div>
+            <input name="qty" id="manual-qty-input" type="number" step="0.01" value="1" min="0.01" />
+          </div>
         </div>
-        <div class="field"><label>Unit</label><input name="unit" placeholder="pc, sqft, bag" value="pc" /></div>
+        <div class="field"><label>Unit</label><input name="unit" id="manual-unit-input" placeholder="pc, sqft, bag" value="pc" /></div>
         <button type="submit" class="btn btn-primary btn-block">Add to Bill</button>
       </form>`);
+
+    let pendingCalcDetails = null;
+    body.querySelector('#calc-trigger-btn').addEventListener('click', () => {
+      CalculatorModal.open((totalSqft, calcDetails) => {
+        body.querySelector('#manual-qty-input').value = totalSqft;
+        body.querySelector('#manual-unit-input').value = 'sqft';
+        if (calcDetails) pendingCalcDetails = calcDetails;
+      });
+    });
+
     body.querySelector('#manual-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const d = Object.fromEntries(fd.entries());
-      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc' });
+      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', calcDetails: pendingCalcDetails });
       UI.closeSheet();
       updateFloatingCart();
       UI.toast(`Added manual item: ${d.name}`);
@@ -281,11 +315,14 @@ const Billing = (() => {
               <span style="font-size:12px; color:var(--c-ink-soft);">Price:</span>
               <input type="number" data-drawer-price-idx="${i}" value="${l.price}" style="width:80px; padding:6px 8px; border-radius:8px; border:1px solid var(--c-line); font-size:13px; font-weight:700;" />
             </div>
-            <!-- Quantity Stepper -->
-            <div class="qty-stepper" style="border:1.5px solid var(--c-line); border-radius:10px; display:inline-flex; align-items:center;">
-              <button data-drawer-dec="${i}" style="border:none; background:transparent; padding:6px 12px; font-weight:800;">−</button>
-              <input type="number" data-drawer-qty-idx="${i}" value="${l.qty}" style="width:34px; text-align:center; border:none; background:transparent; font-size:13.5px; font-weight:700;" />
-              <button data-drawer-inc="${i}" style="border:none; background:transparent; padding:6px 12px; font-weight:800;">+</button>
+            <!-- Quantity Stepper & Calc -->
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="btn btn-sm btn-ghost text-primary" data-drawer-calc="${i}" style="padding:2px 6px; font-size:11px;">📐 Calc</button>
+              <div class="qty-stepper" style="border:1.5px solid var(--c-line); border-radius:10px; display:inline-flex; align-items:center;">
+                <button data-drawer-dec="${i}" style="border:none; background:transparent; padding:6px 10px; font-weight:800;">−</button>
+                <input type="number" step="0.01" data-drawer-qty-idx="${i}" value="${l.qty}" style="width:45px; text-align:center; border:none; background:transparent; font-size:13.5px; font-weight:700;" />
+                <button data-drawer-inc="${i}" style="border:none; background:transparent; padding:6px 10px; font-weight:800;">+</button>
+              </div>
             </div>
           </div>
         </div>
@@ -304,9 +341,25 @@ const Billing = (() => {
       container.querySelectorAll('input[data-drawer-qty-idx]').forEach(input => {
         input.addEventListener('input', (e) => {
           const idx = Number(e.target.dataset.drawerQtyIdx);
-          cart[idx].qty = Math.max(1, GH.toNum(e.target.value, 1));
+          cart[idx].qty = Math.max(0.01, GH.toNum(e.target.value, 1));
           updateDrawerTotals();
           updateFloatingCart();
+        });
+      });
+
+      container.querySelectorAll('[data-drawer-calc]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = Number(e.currentTarget.dataset.drawerCalc);
+          CalculatorModal.open((totalSqft, calcDetails) => {
+            cart[idx].qty = totalSqft;
+            cart[idx].unit = 'sqft';
+            if (calcDetails) {
+              cart[idx].calcDetails = calcDetails;
+            }
+            renderDrawerLines();
+            updateDrawerTotals();
+            updateFloatingCart();
+          });
         });
       });
     }
@@ -427,7 +480,7 @@ const Billing = (() => {
       paid, balance, status, paymentMethod: method, paidNow: paid,
       notes: GH.$('#bill-notes') ? GH.$('#bill-notes').value : ''
     };
-    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, discount: l.discount || 0 }));
+    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, discount: l.discount || 0, calcDetails: l.calcDetails || null }));
     const billId = await Repo.createBill(bill, items);
     UI.closeLoading();
     UI.closeSheet();

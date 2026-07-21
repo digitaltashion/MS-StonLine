@@ -8,7 +8,7 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.1.0/workbox-sw.js');
 
-const APP_VERSION = 'msstoneline-v1';
+const APP_VERSION = 'msstoneline-v7';
 
 if (workbox) {
   workbox.core.setCacheNameDetails({ prefix: APP_VERSION });
@@ -27,6 +27,7 @@ if (workbox) {
     './js/utils/format.js',
     './js/utils/license.js',
     './js/components/toast.js',
+    './js/components/calculator.js',
     './js/modules/router.js',
     './js/modules/dashboard.js',
     './js/modules/customers.js',
@@ -34,6 +35,8 @@ if (workbox) {
     './js/modules/products.js',
     './js/modules/billing.js',
     './js/modules/bills.js',
+    './js/modules/quotations.js',
+    './js/modules/employees.js',
     './js/modules/expenses.js',
     './js/modules/reports.js',
     './js/modules/settings.js',

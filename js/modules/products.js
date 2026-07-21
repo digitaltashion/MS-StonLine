@@ -117,7 +117,18 @@ const Products = (() => {
         <div class="field"><label>Name</label><input required name="name" value="${existing ? GH.escapeHtml(existing.name) : ''}" placeholder="e.g. White Marble Slab / Tile Installation" /></div>
         <div class="field-row">
           <div class="field"><label>Category</label><input name="category" value="${existing ? GH.escapeHtml(existing.category || '') : ''}" placeholder="Marble / Tile / Labor" /></div>
-          <div class="field"><label>Unit</label><input name="unit" value="${existing ? GH.escapeHtml(existing.unit || '') : 'sq ft'}" placeholder="sq ft / box / slab / job" /></div>
+          <div class="field"><label>Unit</label>
+            <select name="unit">
+              <option value="sqft" ${existing?.unit === 'sqft' ? 'selected' : ''}>SqFt</option>
+              <option value="sqm" ${existing?.unit === 'sqm' ? 'selected' : ''}>SqM (Meter)</option>
+              <option value="pc" ${existing?.unit === 'pc' || (!existing) ? 'selected' : ''}>Piece (pc)</option>
+              <option value="box" ${existing?.unit === 'box' ? 'selected' : ''}>Box</option>
+              <option value="bag" ${existing?.unit === 'bag' ? 'selected' : ''}>Bag / Bori</option>
+              <option value="rft" ${existing?.unit === 'rft' ? 'selected' : ''}>Rft (Running Foot)</option>
+              <option value="kg" ${existing?.unit === 'kg' ? 'selected' : ''}>Kg</option>
+              <option value="job" ${existing?.unit === 'job' ? 'selected' : ''}>Job / Lumpsum</option>
+            </select>
+          </div>
         </div>
         <div class="field"><label>Price (per unit)</label><input required name="price" type="number" step="0.01" value="${existing ? existing.price : ''}" placeholder="0.00" /></div>
 

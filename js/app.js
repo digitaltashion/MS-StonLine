@@ -28,6 +28,7 @@ const App = (() => {
     const body = UI.openSheet(`
       <div class="sheet-title">More<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/quotations')"><div class="avatar">📝</div><div class="li-body"><div class="li-title">Quotations</div><div class="li-sub">Manage price estimates</div></div></div>
+      <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/purchases/new')"><div class="avatar">📦</div><div class="li-body"><div class="li-title">Purchases</div><div class="li-sub">Buy stock from suppliers</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/suppliers')"><div class="avatar">🏢</div><div class="li-body"><div class="li-title">Suppliers</div><div class="li-sub">Manage material suppliers</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/employees')"><div class="avatar">👷</div><div class="li-body"><div class="li-title">Employees</div><div class="li-sub">Staff, salaries, and wages</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/reports')"><div class="avatar">📊</div><div class="li-body"><div class="li-title">Reports</div><div class="li-sub">Sales, profit & expense trends</div></div></div>
@@ -50,7 +51,9 @@ const App = (() => {
     Router.register('/quotations', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderList(p) });
     Router.register('/quotations/new', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderNew(p) });
     Router.register('/quotations/:id', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderDetail(p) });
+    Router.register('/purchases/new', { src: 'js/modules/purchases.js', run: (p) => Purchases.renderNew(p) });
     Router.register('/suppliers', { src: 'js/modules/suppliers.js', run: (p) => Suppliers.renderList(p) });
+    Router.register('/suppliers/:id', { src: 'js/modules/suppliers.js', run: (p) => Suppliers.renderDetail(p) });
     Router.register('/employees', { src: 'js/modules/employees.js', run: (p) => Employees.renderList(p) });
     Router.register('/employees/:id', { src: 'js/modules/employees.js', run: (p) => Employees.renderDetail(p) });
     Router.register('/expenses', { src: 'js/modules/expenses.js', run: (p) => Expenses.renderList(p) });

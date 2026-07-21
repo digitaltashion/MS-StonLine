@@ -28,6 +28,12 @@ db.version(3).stores({
   employeeLedger: '++id, employeeId, date, type'
 });
 
+db.version(4).stores({
+  purchases: '++id, supplierId, date',
+  purchaseItems: '++id, purchaseId, productId',
+  supplierLedger: '++id, supplierId, date, type'
+});
+
 // ---- Convenience repository objects -----------------------------------
 
 const Repo = {
@@ -63,7 +69,77 @@ const Repo = {
     data.createdAt = Date.now();
     return db.suppliers.add(data);
   },
-  async deleteSupplier(id) { return db.suppliers.delete(Number(id)); },
+  async deleteSupplier(id) { 
+    id = Number(id);
+    await db.purchases.where('supplierId').equals(id).delete();
+    await db.supplierLedger.where('supplierId').equals(id).delete();
+    return db.suppliers.delete(id); 
+  },
+  async createPurchase(purchase, items) {
+    return db.transaction('rw', db.purchases, db.purchaseItems, db.products, db.supplierLedger, async () => {
+      purchase.createdAt = Date.now();
+      const pId = await db.purchases.add(purchase);
+      
+      // Update stock
+      for (const it of items) {
+        it.purchaseId = pId;
+        await db.purchaseItems.add(it);
+        if (it.productId) {
+          const prod = await db.products.get(Number(it.productId));
+          if (prod && prod.type === 'material') {
+            await db.products.update(prod.id, { stock: (prod.stock || 0) + (it.qty || 0) });
+          }
+        }
+      }
+
+      // Add to supplier ledger
+      await db.supplierLedger.add({
+        supplierId: purchase.supplierId,
+        date: purchase.date,
+        type: 'purchase',
+        amount: purchase.total,
+        refId: pId,
+        description: `Purchase Bill #${pId}`
+      });
+
+      if (purchase.paid > 0) {
+        await db.supplierLedger.add({
+          supplierId: purchase.supplierId,
+          date: purchase.date,
+          type: 'payment',
+          amount: purchase.paid,
+          refId: pId,
+          description: `Payment for Bill #${pId} (${purchase.paymentMethod || 'cash'})`
+        });
+      }
+
+      return pId;
+    });
+  },
+  async listPurchases({ from, to } = {}) {
+    let coll = db.purchases.orderBy('date');
+    let arr = await coll.toArray();
+    if (from) arr = arr.filter(b => b.date >= from);
+    if (to) arr = arr.filter(b => b.date <= to);
+    return arr.reverse();
+  },
+  async getPurchase(id) { return db.purchases.get(Number(id)); },
+  async getPurchaseItems(pId) { return db.purchaseItems.where('purchaseId').equals(Number(pId)).toArray(); },
+  async getSupplierPurchases(supplierId) {
+    return (await db.purchases.where('supplierId').equals(Number(supplierId)).toArray()).sort((a,b) => b.date - a.date);
+  },
+  async getSupplierLedger(supplierId) {
+    return (await db.supplierLedger.where('supplierId').equals(Number(supplierId)).toArray()).sort((a,b) => a.date - b.date);
+  },
+  async addSupplierPayment(supplierId, amount, method, notes) {
+    return db.supplierLedger.add({
+      supplierId: Number(supplierId),
+      date: Date.now(),
+      type: 'payment',
+      amount: amount,
+      description: notes || `Payment (${method})`
+    });
+  },
 
   // Quotations ------------------------------------------------------------
   async createQuotation(q, items) {
@@ -282,24 +358,30 @@ const Repo = {
 
   // Backup ------------------------------------------------------------
   async exportAll() {
-    const [customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers, employees, employeeLedger] = await Promise.all([
+    const [
+      customers, sites, products, bills, billItems, payments, expenses, settings, 
+      quotations, quotationItems, suppliers, employees, employeeLedger,
+      purchases, purchaseItems, supplierLedger
+    ] = await Promise.all([
       db.customers.toArray(), db.sites.toArray(), db.products.toArray(), db.bills.toArray(),
       db.billItems.toArray(), db.payments.toArray(), db.expenses.toArray(), db.settings.toArray(),
-      db.quotations.toArray(), db.quotationItems.toArray(), db.suppliers.toArray(), db.employees.toArray(), db.employeeLedger.toArray()
+      db.quotations.toArray(), db.quotationItems.toArray(), db.suppliers.toArray(), db.employees.toArray(), db.employeeLedger.toArray(),
+      db.purchases.toArray(), db.purchaseItems.toArray(), db.supplierLedger.toArray()
     ]);
     return {
       exportedAt: new Date().toISOString(),
-      version: 3,
-      data: { customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers, employees, employeeLedger }
+      version: 4,
+      data: { customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers, employees, employeeLedger, purchases, purchaseItems, supplierLedger }
     };
   },
   async importAll(payload) {
     const d = payload.data || payload;
-    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, async () => {
+    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, db.purchases, db.purchaseItems, db.supplierLedger, async () => {
       await Promise.all([
         db.customers.clear(), db.sites.clear(), db.products.clear(), db.bills.clear(),
         db.billItems.clear(), db.payments.clear(), db.expenses.clear(), db.settings.clear(),
-        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear()
+        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear(),
+        db.purchases.clear(), db.purchaseItems.clear(), db.supplierLedger.clear()
       ]);
       if (d.customers) await db.customers.bulkAdd(d.customers);
       if (d.sites) await db.sites.bulkAdd(d.sites);
@@ -314,14 +396,18 @@ const Repo = {
       if (d.suppliers) await db.suppliers.bulkAdd(d.suppliers);
       if (d.employees) await db.employees.bulkAdd(d.employees);
       if (d.employeeLedger) await db.employeeLedger.bulkAdd(d.employeeLedger);
+      if (d.purchases) await db.purchases.bulkAdd(d.purchases);
+      if (d.purchaseItems) await db.purchaseItems.bulkAdd(d.purchaseItems);
+      if (d.supplierLedger) await db.supplierLedger.bulkAdd(d.supplierLedger);
     });
   },
   async resetAllData() {
-    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, async () => {
+    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, db.purchases, db.purchaseItems, db.supplierLedger, async () => {
       await Promise.all([
         db.customers.clear(), db.sites.clear(), db.products.clear(), db.bills.clear(),
         db.billItems.clear(), db.payments.clear(), db.expenses.clear(), db.settings.clear(),
-        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear()
+        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear(),
+        db.purchases.clear(), db.purchaseItems.clear(), db.supplierLedger.clear()
       ]);
     });
   }
