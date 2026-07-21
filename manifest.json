@@ -1,0 +1,24 @@
+{
+  "name": "MS StoneLine — Marble & Tile Business Manager",
+  "short_name": "StoneLine",
+  "description": "Offline-first marble & tile business management app",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8F6",
+  "theme_color": "#12615A",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New Bill", "url": "./index.html#/billing/new", "description": "Start a new bill" },
+    { "name": "Add Customer", "url": "./index.html#/customers/new", "description": "Add a new customer" },
+    { "name": "Dashboard", "url": "./index.html#/dashboard", "description": "Open dashboard" }
+  ]
+}
