@@ -170,7 +170,7 @@ const Billing = (() => {
       existing.qty += 1;
     } else {
       const p = allProducts.find(pr => pr.id === productId);
-      cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0 });
+      cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit });
     }
     GH.haptic(6);
     updateFloatingCart();
@@ -186,13 +186,14 @@ const Billing = (() => {
           <div class="field"><label>Price</label><input required name="price" type="number" step="0.01" placeholder="0.00" /></div>
           <div class="field"><label>Qty</label><input name="qty" type="number" value="1" min="1" /></div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Add to Cart</button>
+        <div class="field"><label>Unit</label><input name="unit" placeholder="pc, sqft, bag" value="pc" /></div>
+        <button type="submit" class="btn btn-primary btn-block">Add to Bill</button>
       </form>`);
     body.querySelector('#manual-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const d = Object.fromEntries(fd.entries());
-      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0 });
+      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc' });
       UI.closeSheet();
       updateFloatingCart();
       UI.toast(`Added manual item: ${d.name}`);
