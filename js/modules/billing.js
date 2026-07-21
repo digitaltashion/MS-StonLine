@@ -147,16 +147,16 @@ const Billing = (() => {
       return;
     }
     container.innerHTML = `
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+      <div style="display:flex; flex-direction:column; gap:10px;">
         ${list.map(p => `
-          <div class="card card-tap product-card" style="padding:14px; border-radius:16px; text-align:left; display:flex; flex-direction:column; justify-content:space-between; border:1px solid var(--c-line);" onclick="Billing.addProductToCart(${p.id})">
-            <div>
-              <div style="font-size:14px; font-weight:800; color:var(--c-ink); margin-bottom:2px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; height:36px;">${GH.escapeHtml(p.name)}</div>
-              <div style="font-size:10.5px; color:var(--c-ink-soft); text-transform:uppercase; font-weight:700; letter-spacing:0.04em;">${GH.escapeHtml(p.category || 'General')}</div>
+          <div class="list-item card-tap" style="border:1px solid var(--c-line); padding:12px; border-radius:14px; align-items:center;" onclick="Billing.addProductToCart(${p.id})">
+            <div class="li-body" style="flex:1;">
+              <div class="li-title" style="font-size:14.5px; font-weight:800; line-height:1.2;">${GH.escapeHtml(p.name)}</div>
+              <div class="li-sub" style="font-size:11px; text-transform:uppercase; margin-top:4px;">${GH.escapeHtml(p.category || 'General')}</div>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
-              <span style="font-weight:800; font-size:14.5px; color:var(--c-primary);">${Fmt.money(p.price)}</span>
-              <button class="btn btn-sm" style="padding:4px 10px; border-radius:8px; background:var(--c-primary-light); color:var(--c-primary); font-size:12px; font-weight:800; border:none; pointer-events:none;">+ Add</button>
+            <div style="display:flex; align-items:center; gap:12px; text-align:right;">
+              <div style="font-weight:800; color:var(--c-primary); font-size:15px;">${Fmt.money(p.price)}</div>
+              <button class="btn btn-sm" style="padding:6px 14px; border-radius:10px; background:var(--c-primary-light); color:var(--c-primary); font-size:12px; font-weight:800; border:none; pointer-events:none;">Add</button>
             </div>
           </div>
         `).join('')}

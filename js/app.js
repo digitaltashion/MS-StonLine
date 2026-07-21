@@ -27,8 +27,9 @@ const App = (() => {
   function openMoreSheet() {
     const body = UI.openSheet(`
       <div class="sheet-title">More<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
-      <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/quotations/new')"><div class="avatar">📝</div><div class="li-body"><div class="li-title">New Quotation</div><div class="li-sub">Create a price estimate</div></div></div>
+      <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/quotations')"><div class="avatar">📝</div><div class="li-body"><div class="li-title">Quotations</div><div class="li-sub">Manage price estimates</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/suppliers')"><div class="avatar">🏢</div><div class="li-body"><div class="li-title">Suppliers</div><div class="li-sub">Manage material suppliers</div></div></div>
+      <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/employees')"><div class="avatar">👷</div><div class="li-body"><div class="li-title">Employees</div><div class="li-sub">Staff, salaries, and wages</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/reports')"><div class="avatar">📊</div><div class="li-body"><div class="li-title">Reports</div><div class="li-sub">Sales, profit & expense trends</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/expenses')"><div class="avatar">💸</div><div class="li-body"><div class="li-title">Expenses</div><div class="li-sub">Log and track shop expenses</div></div></div>
       <div class="list-item card-tap" onclick="UI.closeSheet(); Router.navigate('/settings')"><div class="avatar">⚙️</div><div class="li-body"><div class="li-title">Settings</div><div class="li-sub">Shop profile, license, backup</div></div></div>
@@ -46,8 +47,12 @@ const App = (() => {
     Router.register('/products', { src: 'js/modules/products.js', run: (p) => Products.renderList(p) });
     Router.register('/billing/new', { src: 'js/modules/billing.js', run: (p) => Billing.renderNew(p) });
     Router.register('/bills/:id', { src: 'js/modules/bills.js', run: (p) => BillView.render(p) });
+    Router.register('/quotations', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderList(p) });
     Router.register('/quotations/new', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderNew(p) });
+    Router.register('/quotations/:id', { src: 'js/modules/quotations.js', run: (p) => Quotations.renderDetail(p) });
     Router.register('/suppliers', { src: 'js/modules/suppliers.js', run: (p) => Suppliers.renderList(p) });
+    Router.register('/employees', { src: 'js/modules/employees.js', run: (p) => Employees.renderList(p) });
+    Router.register('/employees/:id', { src: 'js/modules/employees.js', run: (p) => Employees.renderDetail(p) });
     Router.register('/expenses', { src: 'js/modules/expenses.js', run: (p) => Expenses.renderList(p) });
     Router.register('/reports', { src: 'js/modules/reports.js', run: (p) => Reports.render(p) });
     Router.register('/settings', { src: ['js/modules/settings.js', 'js/modules/backup.js'], run: (p) => SettingsPage.render(p) });

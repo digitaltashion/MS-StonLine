@@ -145,16 +145,16 @@ const Quotations = (() => {
       return;
     }
     container.innerHTML = `
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+      <div style="display:flex; flex-direction:column; gap:10px;">
         ${list.map(p => `
-          <div class="card card-tap product-card" style="padding:14px; border-radius:16px; text-align:left; display:flex; flex-direction:column; justify-content:space-between; border:1px solid var(--c-line);" onclick="Quotations.addProductToCart(${p.id})">
-            <div>
-              <div style="font-size:14px; font-weight:800; color:var(--c-ink); margin-bottom:2px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; height:36px;">${GH.escapeHtml(p.name)}</div>
-              <div style="font-size:10.5px; color:var(--c-ink-soft); text-transform:uppercase; font-weight:700; letter-spacing:0.04em;">${GH.escapeHtml(p.category || 'General')}</div>
+          <div class="list-item card-tap" style="border:1px solid var(--c-line); padding:12px; border-radius:14px; align-items:center;" onclick="Quotations.addProductToCart(${p.id})">
+            <div class="li-body" style="flex:1;">
+              <div class="li-title" style="font-size:14.5px; font-weight:800; line-height:1.2;">${GH.escapeHtml(p.name)}</div>
+              <div class="li-sub" style="font-size:11px; text-transform:uppercase; margin-top:4px;">${GH.escapeHtml(p.category || 'General')}</div>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
-              <span style="font-weight:800; font-size:14.5px; color:var(--c-primary);">${Fmt.money(p.price)}</span>
-              <button class="btn btn-sm" style="padding:4px 10px; border-radius:8px; background:var(--c-primary-light); color:var(--c-primary); font-size:12px; font-weight:800; border:none; pointer-events:none;">+ Add</button>
+            <div style="display:flex; align-items:center; gap:12px; text-align:right;">
+              <div style="font-weight:800; color:var(--c-primary); font-size:15px;">${Fmt.money(p.price)}</div>
+              <button class="btn btn-sm" style="padding:6px 14px; border-radius:10px; background:var(--c-primary-light); color:var(--c-primary); font-size:12px; font-weight:800; border:none; pointer-events:none;">Add</button>
             </div>
           </div>
         `).join('')}
@@ -393,8 +393,7 @@ const Quotations = (() => {
     UI.closeLoading();
     UI.closeSheet();
     UI.success('Quotation saved');
-    // TODO: implement quotation detail view
-    Router.navigate('/dashboard'); 
+    Router.navigate('/quotations/' + quoteId); 
   }
 
   function openScanner() {
@@ -433,9 +432,319 @@ const Quotations = (() => {
     UI.closeSheet();
   }
 
+  async function renderList() {
+    const root = GH.$('#screen-root');
+    root.innerHTML = `
+      <div class="topbar" id="topbar">
+        <button class="icon-btn" onclick="Router.navigate('/dashboard')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h1>Quotations</h1>
+        <button class="icon-btn" onclick="Router.navigate('/quotations/new')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="screen">
+        <div id="quotes-list" class="stagger">
+          <div class="skel skel-card"></div><div class="skel skel-card"></div>
+        </div>
+      </div>
+    `;
+    window.onscroll = () => GH.$('#topbar').classList.toggle('raised', window.scrollY > 4);
+
+    const quotes = await Repo.listQuotations();
+    const listEl = GH.$('#quotes-list');
+    
+    if (quotes.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">
+        <div class="empty-icon" style="font-size:32px;">📝</div>
+        <h3>No quotations yet</h3>
+        <p>Create your first estimate</p>
+        <button class="btn btn-primary" onclick="Router.navigate('/quotations/new')">New Quotation</button>
+      </div>`;
+      return;
+    }
+
+    const customers = await Repo.listCustomers();
+    const custMap = {}; customers.forEach(c => custMap[c.id] = c.name);
+
+    listEl.innerHTML = quotes.map(q => `
+      <div class="list-item card-tap" style="margin-bottom:12px;" onclick="Router.navigate('/quotations/${q.id}')">
+        <div class="avatar" style="background:var(--c-primary-light); color:var(--c-primary);">📝</div>
+        <div class="li-body">
+          <div class="li-title">${q.customerId ? GH.escapeHtml(custMap[q.customerId] || 'Unknown') : 'Walk-in Customer'}</div>
+          <div class="li-sub">Quote #${q.id} • ${Fmt.date(q.date)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:800; font-size:14.5px;">${Fmt.money(q.total)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function renderDetail(params) {
+    const id = Number(params.id);
+    const root = GH.$('#screen-root');
+    root.innerHTML = `
+      <div class="topbar" id="topbar">
+        <button class="icon-btn" onclick="Router.navigate('/quotations')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h1>Quotation Details</h1>
+        <button class="icon-btn" id="share-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></button>
+      </div>
+      <div class="screen" id="quote-view"><div class="skel skel-card" style="height:300px;"></div></div>
+    `;
+
+    const [quote, items, settings] = await Promise.all([Repo.getQuotation(id), Repo.getQuotationItems(id), Repo.getSettings()]);
+    if (!quote) { root.innerHTML = `<div class="screen empty-state"><h3>Not found</h3></div>`; return; }
+    const customer = quote.customerId ? await Repo.getCustomer(quote.customerId) : null;
+    const site = quote.siteId ? await Repo.getSite(quote.siteId) : null;
+
+    GH.$('#quote-view').innerHTML = `
+      <div class="receipt-preview" id="receipt-node" style="padding:24px; color:#1a1a1a; background:#fff; font-family:var(--f-mono);">
+        <div style="text-align:center; margin-bottom:16px;">
+          <div style="font-weight:900; font-size:18px; text-transform:uppercase; letter-spacing:0.05em; color:#000; margin-bottom:4px;">${GH.escapeHtml(settings.shopName || 'MS StoneLine')}</div>
+          <div style="font-size:14px; font-weight:700; margin-top:8px;">ESTIMATE / QUOTATION</div>
+        </div>
+        
+        <div style="border-top:1px dashed #ccc; margin:12px 0;"></div>
+        
+        <table style="width:100%; font-size:11.5px; border-collapse:collapse; color:#333; margin-bottom:12px;">
+          <tr>
+            <td style="padding:2px 0; color:#777;">Quote No:</td>
+            <td style="padding:2px 0; text-align:right; font-weight:700; color:#000;">#${quote.id}</td>
+          </tr>
+          <tr>
+            <td style="padding:2px 0; color:#777;">Date:</td>
+            <td style="padding:2px 0; text-align:right; color:#000;">${Fmt.dateTime(quote.date)}</td>
+          </tr>
+          ${customer ? `
+          <tr>
+            <td style="padding:2px 0; color:#777;">Customer:</td>
+            <td style="padding:2px 0; text-align:right; font-weight:700; color:#000;">${GH.escapeHtml(customer.name)}</td>
+          </tr>
+          ` : ''}
+          ${site ? `
+          <tr>
+            <td style="padding:2px 0; color:#777;">Site:</td>
+            <td style="padding:2px 0; text-align:right; color:#000;">${GH.escapeHtml(site.address)}</td>
+          </tr>` : ''}
+        </table>
+        
+        <div style="border-top:1px dashed #ccc; margin:12px 0;"></div>
+        
+        <table style="width:100%; font-size:12px; border-collapse:collapse; margin-bottom:12px;">
+          <thead>
+            <tr style="border-bottom:1px solid #000; font-weight:700;">
+              <th style="text-align:left; padding-bottom:6px;">Item & Qty</th>
+              <th style="text-align:right; padding-bottom:6px;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(it => `
+              <tr style="border-bottom:1px solid #f5f5f5;">
+                <td style="padding:8px 0; line-height:1.4;">
+                  <div style="font-weight:700; color:#000;">${GH.escapeHtml(it.name)}</div>
+                  <div style="font-size:11px; color:#666;">${it.qty} x ${Fmt.money(it.price)}</div>
+                </td>
+                <td style="text-align:right; padding:8px 0; font-weight:700; vertical-align:middle; color:#000;">${Fmt.money(it.price * it.qty)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+        
+        <div style="border-top:1px dashed #ccc; margin:12px 0;"></div>
+        
+        <table style="width:100%; font-size:12px; border-collapse:collapse; margin-left:auto; max-width:240px; margin-bottom:12px;">
+          <tr>
+            <td style="padding:4px 0; color:#555;">Subtotal:</td>
+            <td style="padding:4px 0; text-align:right; font-weight:700; color:#000;">${Fmt.money(quote.subtotal)}</td>
+          </tr>
+          ${quote.discount ? `
+          <tr>
+            <td style="padding:4px 0; color:#d9534f; font-weight:700;">Discount:</td>
+            <td style="padding:4px 0; text-align:right; color:#d9534f; font-weight:700;">-${Fmt.money(quote.discount)}</td>
+          </tr>` : ''}
+          ${quote.tax ? `
+          <tr>
+            <td style="padding:4px 0; color:#555;">Tax:</td>
+            <td style="padding:4px 0; text-align:right; color:#000;">${Fmt.money(quote.tax)}</td>
+          </tr>` : ''}
+          <tr style="border-top:1px solid #ccc;">
+            <td style="padding:8px 0 4px; font-weight:900; font-size:14px; color:#000;">Est Total:</td>
+            <td style="padding:8px 0 4px; text-align:right; font-weight:900; font-size:14px; color:#000;">${Fmt.money(quote.total)}</td>
+          </tr>
+        </table>
+        
+        <div style="text-align:center; font-size:10px; color:#888; margin-top:8px; border-top:1px dashed #eee; padding-top:6px;">Software Developed By: D POS Technologies - 03286575000</div>
+      </div>
+      
+      <button class="btn btn-outline btn-block" style="margin-top:20px;" onclick="window.print()">Print (Thermal)</button>
+      <button class="btn btn-brass btn-block" style="margin-top:10px;" onclick="Quotations.downloadA4Pdf(${quote.id})">Download Professional A4 PDF</button>
+    `;
+
+    GH.$('#share-btn').addEventListener('click', () => sharePdf(quote.id));
+  }
+
+  async function buildA4QuotePdf(quoteId) {
+    const [quote, items, settings] = await Promise.all([Repo.getQuotation(quoteId), Repo.getQuotationItems(quoteId), Repo.getSettings()]);
+    const customer = quote.customerId ? await Repo.getCustomer(quote.customerId) : null;
+    const site = quote.siteId ? await Repo.getSite(quote.siteId) : null;
+    
+    const a4 = document.createElement('div');
+    a4.style.position = 'absolute';
+    a4.style.left = '-9999px';
+    a4.style.top = '0';
+    a4.style.width = '800px';
+    a4.style.minHeight = '1131px';
+    a4.style.background = '#ffffff';
+    a4.style.padding = '40px 50px';
+    a4.style.fontFamily = 'Arial, sans-serif';
+    a4.style.color = '#333';
+    
+    a4.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #1E3A8A; padding-bottom:20px; margin-bottom:30px;">
+        <div>
+          <h1 style="color:#1E3A8A; margin:0; font-size:36px; font-weight:900; letter-spacing:1px;">${GH.escapeHtml(settings.shopName || 'MS StoneLine')}</h1>
+          <p style="margin:5px 0 0; color:#555; font-size:14px;">${GH.escapeHtml(settings.address)}</p>
+          <p style="margin:2px 0 0; color:#555; font-size:14px;">Phone: ${GH.escapeHtml(settings.phone)}</p>
+        </div>
+        <div style="text-align:right;">
+          <h2 style="margin:0; color:#D4AF37; font-size:28px; text-transform:uppercase;">Quotation</h2>
+          <p style="margin:5px 0 0; font-size:14px;"><strong>Quote #:</strong> ${quote.id}</p>
+          <p style="margin:2px 0 0; font-size:14px;"><strong>Date:</strong> ${Fmt.dateTime(quote.date)}</p>
+        </div>
+      </div>
+      
+      <div style="display:flex; justify-content:space-between; margin-bottom:40px;">
+        <div style="width:45%; background:#F8FAFC; padding:15px; border-radius:8px; border:1px solid #E2E8F0;">
+          <h3 style="margin:0 0 10px; font-size:16px; color:#1E3A8A;">Prepared For:</h3>
+          ${customer ? `
+            <p style="margin:0 0 5px; font-weight:bold; font-size:15px;">${GH.escapeHtml(customer.name)}</p>
+            ${customer.phone ? `<p style="margin:0 0 5px; font-size:14px;">${GH.escapeHtml(customer.phone)}</p>` : ''}
+            ${customer.address ? `<p style="margin:0; font-size:14px;">${GH.escapeHtml(customer.address)}</p>` : ''}
+          ` : '<p style="margin:0; font-style:italic;">Walk-in Customer</p>'}
+        </div>
+        ${site ? `
+        <div style="width:45%; background:#F8FAFC; padding:15px; border-radius:8px; border:1px solid #E2E8F0;">
+          <h3 style="margin:0 0 10px; font-size:16px; color:#1E3A8A;">Project Site:</h3>
+          <p style="margin:0 0 5px; font-weight:bold; font-size:15px;">${GH.escapeHtml(site.address)}</p>
+        </div>
+        ` : ''}
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; margin-bottom:30px;">
+        <thead>
+          <tr style="background:#1E3A8A; color:#ffffff;">
+            <th style="padding:12px; text-align:left; font-size:14px;">Item Description</th>
+            <th style="padding:12px; text-align:center; font-size:14px;">Qty</th>
+            <th style="padding:12px; text-align:right; font-size:14px;">Price</th>
+            <th style="padding:12px; text-align:right; font-size:14px;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => `
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:12px; font-size:14px;">${GH.escapeHtml(it.name)}</td>
+              <td style="padding:12px; text-align:center; font-size:14px;">${it.qty}</td>
+              <td style="padding:12px; text-align:right; font-size:14px;">${Fmt.money(it.price)}</td>
+              <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(it.price * it.qty)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <div style="display:flex; justify-content:flex-end;">
+        <table style="width:350px; border-collapse:collapse;">
+          <tr>
+            <td style="padding:8px; font-size:14px; color:#555;">Subtotal:</td>
+            <td style="padding:8px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(quote.subtotal)}</td>
+          </tr>
+          ${quote.discount ? `
+          <tr>
+            <td style="padding:8px; font-size:14px; color:#D64545;">Discount:</td>
+            <td style="padding:8px; text-align:right; font-size:14px; font-weight:bold; color:#D64545;">-${Fmt.money(quote.discount)}</td>
+          </tr>` : ''}
+          ${quote.tax ? `
+          <tr>
+            <td style="padding:8px; font-size:14px; color:#555;">Tax:</td>
+            <td style="padding:8px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(quote.tax)}</td>
+          </tr>` : ''}
+          <tr style="border-top:2px solid #1E3A8A; border-bottom:2px solid #1E3A8A; background:#F8FAFC;">
+            <td style="padding:12px 8px; font-size:18px; font-weight:900; color:#1E3A8A;">Estimated Total:</td>
+            <td style="padding:12px 8px; text-align:right; font-size:18px; font-weight:900; color:#1E3A8A;">${Fmt.money(quote.total)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div style="margin-top:50px; padding-top:20px; border-top:1px solid #E2E8F0; font-size:12px; color:#777; text-align:center;">
+        ${quote.notes ? `<p style="margin:0 0 10px;"><strong>Note:</strong> ${GH.escapeHtml(quote.notes)}</p>` : ''}
+        <p style="margin:0;">This is a quotation and not a final invoice. Prices are subject to change.</p>
+        <p style="margin:5px 0 0;">Software Developed By: D POS Technologies - 03286575000</p>
+      </div>
+    `;
+    
+    document.body.appendChild(a4);
+    const canvas = await html2canvas(a4, { scale: 2, backgroundColor: '#ffffff' });
+    document.body.removeChild(a4);
+    
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+    return pdf;
+  }
+
+  async function downloadA4Pdf(quoteId) {
+    UI.loading('Generating A4 PDF…');
+    try {
+      const pdf = await buildA4QuotePdf(quoteId);
+      pdf.save(`quotation-${quoteId}-A4.pdf`);
+      UI.closeLoading();
+    } catch (e) { UI.closeLoading(); UI.error('Could not generate PDF'); }
+  }
+
+  async function buildPdf(quoteId) {
+    const node = GH.$('#receipt-node');
+    const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff' });
+    const imgData = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'px', format: [canvas.width / 2 + 40, canvas.height / 2 + 40] });
+    pdf.addImage(imgData, 'PNG', 20, 20, canvas.width / 2, canvas.height / 2);
+    return pdf;
+  }
+
+  function sharePdf(quoteId) {
+    const body = UI.openSheet(`
+      <div class="sheet-title">Share Format<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
+      <p class="text-faint" style="margin-top:-10px; margin-bottom:16px;">How would you like to share this quote?</p>
+      <button class="btn btn-outline btn-block" style="margin-bottom:12px; padding:14px; text-align:left; display:flex; justify-content:space-between; align-items:center;" onclick="UI.closeSheet(); Quotations.executeShare(${quoteId}, 'thermal')">
+        <div><div style="font-weight:800; color:var(--c-ink); font-size:15px;">Thermal Receipt</div><div style="font-size:12px; color:var(--c-ink-soft); margin-top:2px;">Small, tall format for phone screens</div></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      <button class="btn btn-brass btn-block" style="margin-bottom:12px; padding:14px; text-align:left; display:flex; justify-content:space-between; align-items:center;" onclick="UI.closeSheet(); Quotations.executeShare(${quoteId}, 'a4')">
+        <div><div style="font-weight:800; font-size:15px;">Professional A4 Estimate</div><div style="font-size:12px; opacity:0.8; margin-top:2px;">Full page format, premium design</div></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    `);
+  }
+
+  async function executeShare(quoteId, format) {
+    UI.loading('Preparing quotation…');
+    try {
+      const pdf = format === 'a4' ? await buildA4QuotePdf(quoteId) : await buildPdf(quoteId);
+      const blob = pdf.output('blob');
+      const filename = format === 'a4' ? `quotation-${quoteId}-A4.pdf` : `quotation-${quoteId}.pdf`;
+      const file = new File([blob], filename, { type: 'application/pdf' });
+      UI.closeLoading();
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: `Quotation #${quoteId}` });
+      } else {
+        pdf.save(filename);
+        UI.info('Sharing not supported here — file downloaded instead');
+      }
+    } catch (e) { UI.closeLoading(); UI.error('Could not share quotation'); }
+  }
+
   return {
-    renderNew, pickCustomer, clearCustomer, openManualAdd, openSaveSheet,
-    openScanner, closeScanner, addProductToCart, openCartDrawer
+    renderList, renderDetail, renderNew, pickCustomer, clearCustomer, openManualAdd, openSaveSheet,
+    openScanner, closeScanner, addProductToCart, openCartDrawer, downloadA4Pdf, sharePdf, executeShare
   };
 })();
 

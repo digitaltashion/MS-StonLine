@@ -23,9 +23,38 @@ db.version(2).stores({
   suppliers: '++id, name, phone, createdAt'
 });
 
+db.version(3).stores({
+  employees: '++id, name, role, salaryType, createdAt',
+  employeeLedger: '++id, employeeId, date, type'
+});
+
 // ---- Convenience repository objects -----------------------------------
 
 const Repo = {
+  // Employees ------------------------------------------------------------
+  async listEmployees() { return db.employees.orderBy('name').toArray(); },
+  async getEmployee(id) { return db.employees.get(Number(id)); },
+  async saveEmployee(data) {
+    if (data.id) { await db.employees.update(Number(data.id), data); return Number(data.id); }
+    data.createdAt = Date.now();
+    return db.employees.add(data);
+  },
+  async deleteEmployee(id) {
+    id = Number(id);
+    await db.employeeLedger.where('employeeId').equals(id).delete();
+    await db.employees.delete(id);
+  },
+  async getEmployeeLedger(empId) {
+    return db.employeeLedger.where('employeeId').equals(Number(empId)).reverse().sortBy('date');
+  },
+  async addLedgerEntry(data) {
+    data.date = data.date || Date.now();
+    return db.employeeLedger.add(data);
+  },
+  async deleteLedgerEntry(id) {
+    return db.employeeLedger.delete(Number(id));
+  },
+
   // Suppliers ------------------------------------------------------------
   async listSuppliers() { return db.suppliers.orderBy('name').toArray(); },
   async getSupplier(id) { return db.suppliers.get(Number(id)); },
@@ -237,34 +266,40 @@ const Repo = {
     const monthBills = bills.filter(b => b.date >= startMonth);
     const monthSales = monthBills.reduce((s, b) => s + b.total, 0);
     const monthExpenses = expenses.filter(e => e.date >= startMonth).reduce((s, e) => s + e.amount, 0);
+    
+    const ledger = await db.employeeLedger.toArray();
+    const monthLedger = ledger.filter(l => l.date >= startMonth && (l.type === 'payment' || l.type === 'advance'));
+    const monthSalaries = monthLedger.reduce((s, l) => s + (l.amount || 0), 0);
+    
     const outstanding = bills.reduce((s, b) => s + (b.balance || 0), 0);
     const customersCount = await db.customers.count();
-    // rough profit = sales - cost? we don't track cost price, so approximate as sales - expenses
-    const profit = monthSales - monthExpenses;
+    
+    const profit = monthSales - monthExpenses - monthSalaries;
+    const lowStock = await Repo.lowStockProducts(5);
 
-    return { todaySales, monthSales, monthExpenses, outstanding, customersCount, profit };
+    return { todaySales, monthSales, monthExpenses, monthSalaries, outstanding, customersCount, profit, lowStockCount: lowStock.length };
   },
 
   // Backup ------------------------------------------------------------
   async exportAll() {
-    const [customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers] = await Promise.all([
+    const [customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers, employees, employeeLedger] = await Promise.all([
       db.customers.toArray(), db.sites.toArray(), db.products.toArray(), db.bills.toArray(),
       db.billItems.toArray(), db.payments.toArray(), db.expenses.toArray(), db.settings.toArray(),
-      db.quotations.toArray(), db.quotationItems.toArray(), db.suppliers.toArray()
+      db.quotations.toArray(), db.quotationItems.toArray(), db.suppliers.toArray(), db.employees.toArray(), db.employeeLedger.toArray()
     ]);
     return {
       exportedAt: new Date().toISOString(),
-      version: 2,
-      data: { customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers }
+      version: 3,
+      data: { customers, sites, products, bills, billItems, payments, expenses, settings, quotations, quotationItems, suppliers, employees, employeeLedger }
     };
   },
   async importAll(payload) {
     const d = payload.data || payload;
-    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, async () => {
+    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, async () => {
       await Promise.all([
         db.customers.clear(), db.sites.clear(), db.products.clear(), db.bills.clear(),
         db.billItems.clear(), db.payments.clear(), db.expenses.clear(), db.settings.clear(),
-        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear()
+        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear()
       ]);
       if (d.customers) await db.customers.bulkAdd(d.customers);
       if (d.sites) await db.sites.bulkAdd(d.sites);
@@ -277,14 +312,16 @@ const Repo = {
       if (d.quotations) await db.quotations.bulkAdd(d.quotations);
       if (d.quotationItems) await db.quotationItems.bulkAdd(d.quotationItems);
       if (d.suppliers) await db.suppliers.bulkAdd(d.suppliers);
+      if (d.employees) await db.employees.bulkAdd(d.employees);
+      if (d.employeeLedger) await db.employeeLedger.bulkAdd(d.employeeLedger);
     });
   },
   async resetAllData() {
-    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, async () => {
+    await db.transaction('rw', db.customers, db.sites, db.products, db.bills, db.billItems, db.payments, db.expenses, db.settings, db.quotations, db.quotationItems, db.suppliers, db.employees, db.employeeLedger, async () => {
       await Promise.all([
         db.customers.clear(), db.sites.clear(), db.products.clear(), db.bills.clear(),
         db.billItems.clear(), db.payments.clear(), db.expenses.clear(), db.settings.clear(),
-        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear()
+        db.quotations.clear(), db.quotationItems.clear(), db.suppliers.clear(), db.employees.clear(), db.employeeLedger.clear()
       ]);
     });
   }

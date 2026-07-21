@@ -54,20 +54,20 @@ const Dashboard = (() => {
           <div class="stat-value">${Fmt.money(stats.todaySales)}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">${iconSvg('trend')} Monthly Sales</div>
-          <div class="stat-value">${Fmt.money(stats.monthSales)}</div>
+          <div class="stat-label">${iconSvg('wallet')} Net Profit</div>
+          <div class="stat-value ${stats.profit >= 0 ? 'text-success' : 'text-danger'}">${Fmt.money(stats.profit)}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">${iconSvg('wallet')} Profit (est.)</div>
-          <div class="stat-value ${stats.profit >= 0 ? 'text-success' : 'text-danger'}">${Fmt.money(stats.profit)}</div>
+          <div class="stat-label">${iconSvg('trend')} Monthly Sales</div>
+          <div class="stat-value">${Fmt.money(stats.monthSales)}</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">${iconSvg('receipt')} Expenses</div>
           <div class="stat-value">${Fmt.money(stats.monthExpenses)}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">${iconSvg('alert')} Outstanding</div>
-          <div class="stat-value text-brass">${Fmt.money(stats.outstanding)}</div>
+          <div class="stat-label">${iconSvg('users')} Salaries/Wages</div>
+          <div class="stat-value text-brass">${Fmt.money(stats.monthSalaries || 0)}</div>
         </div>
       </div>
 

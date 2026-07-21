@@ -301,23 +301,39 @@ const BillView = (() => {
     } catch (e) { UI.closeLoading(); UI.error('Could not generate PDF'); }
   }
 
-  async function sharePdf(billId) {
+  function sharePdf(billId) {
+    const body = UI.openSheet(`
+      <div class="sheet-title">Share Format<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
+      <p class="text-faint" style="margin-top:-10px; margin-bottom:16px;">How would you like to share this receipt?</p>
+      <button class="btn btn-outline btn-block" style="margin-bottom:12px; padding:14px; text-align:left; display:flex; justify-content:space-between; align-items:center;" onclick="UI.closeSheet(); BillView.executeShare(${billId}, 'thermal')">
+        <div><div style="font-weight:800; color:var(--c-ink); font-size:15px;">Thermal Receipt</div><div style="font-size:12px; color:var(--c-ink-soft); margin-top:2px;">Small, tall format for phone screens</div></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      <button class="btn btn-brass btn-block" style="margin-bottom:12px; padding:14px; text-align:left; display:flex; justify-content:space-between; align-items:center;" onclick="UI.closeSheet(); BillView.executeShare(${billId}, 'a4')">
+        <div><div style="font-weight:800; font-size:15px;">Professional A4 Invoice</div><div style="font-size:12px; opacity:0.8; margin-top:2px;">Full page format, premium design</div></div>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    `);
+  }
+
+  async function executeShare(billId, format) {
     UI.loading('Preparing invoice…');
     try {
-      const pdf = await buildPdf(billId);
+      const pdf = format === 'a4' ? await buildA4Pdf(billId) : await buildPdf(billId);
       const blob = pdf.output('blob');
-      const file = new File([blob], `bill-${billId}.pdf`, { type: 'application/pdf' });
+      const filename = format === 'a4' ? `invoice-${billId}-A4.pdf` : `receipt-${billId}.pdf`;
+      const file = new File([blob], filename, { type: 'application/pdf' });
       UI.closeLoading();
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Bill #${billId}` });
+        await navigator.share({ files: [file], title: `Invoice #${billId}` });
       } else {
-        pdf.save(`bill-${billId}.pdf`);
+        pdf.save(filename);
         UI.info('Sharing not supported here — file downloaded instead');
       }
     } catch (e) { UI.closeLoading(); UI.error('Could not share invoice'); }
   }
 
-  return { render, recordPayment, downloadPdf, downloadA4Pdf, sharePdf };
+  return { render, recordPayment, downloadPdf, downloadA4Pdf, sharePdf, executeShare };
 })();
 
 window.BillView = BillView;
