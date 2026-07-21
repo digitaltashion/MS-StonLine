@@ -107,15 +107,15 @@ const Employees = (() => {
     });
 
     if (isEdit) {
-      body.querySelector('#del-emp-btn').addEventListener('click', () => {
-        UI.confirm('Delete Employee', 'Are you sure? This will remove all their ledger history as well.', async () => {
+      body.querySelector('#del-emp-btn').addEventListener('click', async () => {
+        if (await UI.confirm({ title: 'Delete Employee', text: 'Are you sure? This will remove all their ledger history as well.', danger: true })) {
           UI.loading('Deleting…');
           await Repo.deleteEmployee(employee.id);
           UI.closeLoading();
           UI.closeSheet();
-          UI.toast('Employee deleted');
+          UI.success('Employee deleted');
           Router.navigate('/employees');
-        });
+        }
       });
     }
   }
@@ -235,11 +235,11 @@ const Employees = (() => {
   }
 
   async function deleteLedgerEntry(entryId, empId) {
-    UI.confirm('Delete Entry', 'Are you sure you want to remove this ledger entry?', async () => {
+    if (await UI.confirm({ title: 'Delete Entry', text: 'Are you sure you want to remove this ledger entry?', danger: true })) {
       await Repo.deleteLedgerEntry(entryId);
-      UI.toast('Entry deleted');
+      UI.success('Entry deleted');
       renderDetail({ id: empId });
-    });
+    }
   }
 
   return { renderList, renderDetail, openForm, openLedgerForm, deleteLedgerEntry };

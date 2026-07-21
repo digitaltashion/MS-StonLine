@@ -191,6 +191,14 @@ const App = (() => {
       const ok = await checkLicenseGate();
       if (!ok) return;
     }
+    
+    // Request persistent storage so browser doesn't evict DB on low space
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(granted => {
+        if (granted) console.log('Persistent storage granted');
+      }).catch(e => console.warn('Storage persist failed', e));
+    }
+
     renderShell();
     registerRoutes();
     window.__settings = await Repo.getSettings();
