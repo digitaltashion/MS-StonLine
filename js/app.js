@@ -209,4 +209,6 @@ const App = (() => {
   return { init, openMoreSheet };
 })();
 
+window.App = App;
+
 document.addEventListener('DOMContentLoaded', () => App.init());
