@@ -28,6 +28,7 @@ const SettingsPage = (() => {
         <div class="field"><label>Shop name</label><input name="shopName" value="${GH.escapeHtml(s.shopName || '')}" /></div>
         <div class="field"><label>Address</label><input name="address" value="${GH.escapeHtml(s.address || '')}" /></div>
         <div class="field"><label>Phone</label><input name="phone" value="${GH.escapeHtml(s.phone || '')}" /></div>
+        <div class="field"><label>Website</label><input name="website" placeholder="www.msstoneline.com" value="${GH.escapeHtml(s.website || '')}" /></div>
         <div class="field"><label>Receipt footer</label><textarea name="receiptFooter">${GH.escapeHtml(s.receiptFooter || '')}</textarea></div>
         <div class="field-row">
           <div class="field"><label>Currency</label>

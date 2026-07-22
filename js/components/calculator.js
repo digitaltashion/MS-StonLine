@@ -42,12 +42,14 @@ const CalculatorModal = (() => {
           
           <div id="calc-add-rows-container">
             ${addRows.map((r, idx) => `
-              <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
-                <input type="text" placeholder="e.g. Washroom Floor" value="${GH.escapeHtml(r.label)}" data-type="add" data-idx="${idx}" data-field="label" style="flex:1.2; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                <input type="number" placeholder="L (ft)" value="${r.length}" data-type="add" data-idx="${idx}" data-field="length" style="width:65px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                <span style="font-size:12px; opacity:0.6;">×</span>
-                <input type="number" placeholder="W (ft)" value="${r.width}" data-type="add" data-idx="${idx}" data-field="width" style="width:65px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                ${addRows.length > 1 ? `<button type="button" class="btn btn-sm btn-ghost text-danger" data-remove-add="${idx}" style="padding:4px 6px;">✕</button>` : ''}
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center; background:#f9fafb; padding:8px; border-radius:8px; border:1px solid var(--c-line);">
+                <input type="text" placeholder="e.g. Washroom Floor" value="${GH.escapeHtml(r.label)}" data-type="add" data-idx="${idx}" data-field="label" style="flex:1; min-width:100px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <input type="number" placeholder="H (ft)" value="${r.length}" data-type="add" data-idx="${idx}" data-field="length" style="width:60px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                  <span style="font-size:12px; opacity:0.6;">×</span>
+                  <input type="number" placeholder="W (ft)" value="${r.width}" data-type="add" data-idx="${idx}" data-field="width" style="width:60px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                  ${addRows.length > 1 ? `<button type="button" class="btn btn-sm btn-ghost text-danger" data-remove-add="${idx}" style="padding:4px 8px;">✕</button>` : ''}
+                </div>
               </div>
             `).join('')}
           </div>
@@ -62,12 +64,14 @@ const CalculatorModal = (() => {
 
           <div id="calc-sub-rows-container">
             ${subRows.map((r, idx) => `
-              <div style="display:flex; gap:6px; margin-bottom:8px; align-items:center;">
-                <input type="text" placeholder="e.g. Door Cut" value="${GH.escapeHtml(r.label)}" data-type="sub" data-idx="${idx}" data-field="label" style="flex:1.2; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                <input type="number" placeholder="L (ft)" value="${r.length}" data-type="sub" data-idx="${idx}" data-field="length" style="width:65px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                <span style="font-size:12px; opacity:0.6;">×</span>
-                <input type="number" placeholder="W (ft)" value="${r.width}" data-type="sub" data-idx="${idx}" data-field="width" style="width:65px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
-                <button type="button" class="btn btn-sm btn-ghost text-danger" data-remove-sub="${idx}" style="padding:4px 6px;">✕</button>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; align-items:center; background:#fff5f5; padding:8px; border-radius:8px; border:1px solid #fed7d7;">
+                <input type="text" placeholder="e.g. Door Cut" value="${GH.escapeHtml(r.label)}" data-type="sub" data-idx="${idx}" data-field="label" style="flex:1; min-width:100px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                <div style="display:flex; gap:4px; align-items:center;">
+                  <input type="number" placeholder="H (ft)" value="${r.length}" data-type="sub" data-idx="${idx}" data-field="length" style="width:60px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                  <span style="font-size:12px; opacity:0.6;">×</span>
+                  <input type="number" placeholder="W (ft)" value="${r.width}" data-type="sub" data-idx="${idx}" data-field="width" style="width:60px; font-size:12px; padding:6px 8px; border:1px solid var(--c-line); border-radius:8px;" />
+                  <button type="button" class="btn btn-sm btn-ghost text-danger" data-remove-sub="${idx}" style="padding:4px 8px;">✕</button>
+                </div>
               </div>
             `).join('')}
             ${!subRows.length ? `<div style="font-size:11px; color:var(--c-ink-soft); font-style:italic; margin-bottom:8px;">No deductions added (e.g., doors/windows)</div>` : ''}

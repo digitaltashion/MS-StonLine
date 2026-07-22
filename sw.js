@@ -8,7 +8,7 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.1.0/workbox-sw.js');
 
-const APP_VERSION = 'msstoneline-v7';
+const APP_VERSION = 'msstoneline-v8';
 
 if (workbox) {
   workbox.core.setCacheNameDetails({ prefix: APP_VERSION });
@@ -91,7 +91,7 @@ if (workbox) {
   });
 } else {
   // Fallback: minimal manual cache-first if Workbox failed to load (e.g. fully offline first install).
-  const CACHE = 'msstoneline-fallback-v1';
+  const CACHE = 'msstoneline-fallback-v8';
   self.addEventListener('install', (e) => {
     self.skipWaiting();
   });

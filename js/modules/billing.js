@@ -183,13 +183,8 @@ const Billing = (() => {
   }
 
   function addProductToCart(productId) {
-    const existing = cart.find(l => l.productId === productId);
-    if (existing) {
-      existing.qty += 1;
-    } else {
-      const p = allProducts.find(pr => pr.id === productId);
-      cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit });
-    }
+    const p = allProducts.find(pr => pr.id === productId);
+    cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit });
     GH.haptic(6);
     updateFloatingCart();
     UI.toast(`Added ${allProducts.find(pr => pr.id === productId).name} to cart`);
@@ -210,7 +205,18 @@ const Billing = (() => {
             <input name="qty" id="manual-qty-input" type="number" step="0.01" value="1" min="0.01" />
           </div>
         </div>
-        <div class="field"><label>Unit</label><input name="unit" id="manual-unit-input" placeholder="pc, sqft, bag" value="pc" /></div>
+        <div class="field"><label>Unit</label>
+          <select name="unit" id="manual-unit-input">
+            <option value="pc">Piece (pc)</option>
+            <option value="sqft">SqFt</option>
+            <option value="sqm">SqM (Meter)</option>
+            <option value="box">Box</option>
+            <option value="bag">Bag / Bori</option>
+            <option value="rft">Rft (Running Foot)</option>
+            <option value="kg">Kg</option>
+            <option value="job">Job / Lumpsum</option>
+          </select>
+        </div>
         <button type="submit" class="btn btn-primary btn-block">Add to Bill</button>
       </form>`);
 
