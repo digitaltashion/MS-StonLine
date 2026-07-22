@@ -164,7 +164,7 @@ const Quotations = (() => {
 
   function addProductToCart(productId) {
     const p = allProducts.find(pr => pr.id === productId);
-    cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit });
+    cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit, type: p.type || 'material' });
     GH.haptic(6);
     updateFloatingCart();
     UI.toast(`Added ${allProducts.find(pr => pr.id === productId).name} to quote`);
@@ -185,17 +185,25 @@ const Quotations = (() => {
             <input name="qty" id="manual-qty-input" type="number" step="0.01" value="1" min="0.01" />
           </div>
         </div>
-        <div class="field"><label>Unit</label>
-          <select name="unit" id="manual-unit-input">
-            <option value="pc">Piece (pc)</option>
-            <option value="sqft">SqFt</option>
-            <option value="sqm">SqM (Meter)</option>
-            <option value="box">Box</option>
-            <option value="bag">Bag / Bori</option>
-            <option value="rft">Rft (Running Foot)</option>
-            <option value="kg">Kg</option>
-            <option value="job">Job / Lumpsum</option>
-          </select>
+        <div class="field-row">
+          <div class="field"><label>Unit</label>
+            <select name="unit" id="manual-unit-input">
+              <option value="pc">Piece (pc)</option>
+              <option value="sqft">SqFt</option>
+              <option value="sqm">SqM (Meter)</option>
+              <option value="box">Box</option>
+              <option value="bag">Bag / Bori</option>
+              <option value="rft">Rft (Running Foot)</option>
+              <option value="kg">Kg</option>
+              <option value="job">Job / Lumpsum</option>
+            </select>
+          </div>
+          <div class="field"><label>Type</label>
+            <select name="type">
+              <option value="service">Service / Labor</option>
+              <option value="material">Material</option>
+            </select>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary btn-block">Add to Quote</button>
       </form>`);
@@ -213,7 +221,7 @@ const Quotations = (() => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const d = Object.fromEntries(fd.entries());
-      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', calcDetails: pendingCalcDetails });
+      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', type: d.type || 'service', calcDetails: pendingCalcDetails });
       UI.closeSheet();
       updateFloatingCart();
       UI.toast(`Added manual item: ${d.name}`);
@@ -429,7 +437,7 @@ const Quotations = (() => {
       status: 'pending',
       notes: GH.$('#quote-notes') ? GH.$('#quote-notes').value : ''
     };
-    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, discount: l.discount || 0, calcDetails: l.calcDetails || null }));
+    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, type: l.type || 'material', discount: l.discount || 0, calcDetails: l.calcDetails || null }));
     const quoteId = await Repo.createQuotation(quote, items);
     UI.closeLoading();
     UI.closeSheet();
@@ -489,7 +497,8 @@ const Quotations = (() => {
     `;
     window.onscroll = () => GH.$('#topbar').classList.toggle('raised', window.scrollY > 4);
 
-    const quotes = await Repo.listQuotations();
+    const allQuotes = await Repo.listQuotations();
+    const quotes = allQuotes.filter(q => q.status === 'pending');
     const listEl = GH.$('#quotes-list');
     
     if (quotes.length === 0) {
@@ -522,19 +531,21 @@ const Quotations = (() => {
   async function renderDetail(params) {
     const id = Number(params.id);
     const root = GH.$('#screen-root');
+    const [quote, items, settings] = await Promise.all([Repo.getQuotation(id), Repo.getQuotationItems(id), Repo.getSettings()]);
+    if (!quote) { root.innerHTML = `<div class="screen empty-state"><h3>Not found</h3></div>`; return; }
+    
     root.innerHTML = `
       <div class="topbar" id="topbar">
-        <button class="icon-btn" onclick="Router.navigate('/quotations')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
-        <h1>Quotation Details</h1>
+        <button class="icon-btn" onclick="Router.navigate('${quote.status === 'pending' ? '/quotations' : '/contracts'}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h1 id="quote-top-title">Quotation Details</h1>
         <button class="icon-btn" id="share-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></button>
       </div>
       <div class="screen" id="quote-view"><div class="skel skel-card" style="height:300px;"></div></div>
     `;
 
-    const [quote, items, settings] = await Promise.all([Repo.getQuotation(id), Repo.getQuotationItems(id), Repo.getSettings()]);
-    if (!quote) { root.innerHTML = `<div class="screen empty-state"><h3>Not found</h3></div>`; return; }
     const customer = quote.customerId ? await Repo.getCustomer(quote.customerId) : null;
     const site = quote.siteId ? await Repo.getSite(quote.siteId) : null;
+    const isContract = ['contract', 'completed', 'converted'].includes(quote.status);
 
     function getCalcHtml(it) {
       if (!it.calcDetails) return '';
@@ -564,7 +575,7 @@ const Quotations = (() => {
           ${settings.address ? `<div style="font-size:11.5px; color:#555;">${GH.escapeHtml(settings.address)}</div>` : ''}
           ${settings.phone ? `<div style="font-size:11.5px; color:#555; margin-top:2px;">Tel: ${GH.escapeHtml(settings.phone)}</div>` : ''}
           ${settings.website ? `<div style="font-size:11.5px; color:#555; margin-top:2px;">Web: ${GH.escapeHtml(settings.website)}</div>` : ''}
-          <div style="font-size:14px; font-weight:700; margin-top:8px;">ESTIMATE / QUOTATION</div>
+          <div style="font-size:14px; font-weight:700; margin-top:8px;">${isContract ? 'CONTRACT AGREEMENT' : 'ESTIMATE / QUOTATION'}</div>
         </div>
         <div style="border-top:1px dashed #ccc; margin:12px 0;"></div>
         <table style="width:100%; font-size:11.5px; border-collapse:collapse; color:#333; margin-bottom:12px;">
@@ -609,8 +620,8 @@ const Quotations = (() => {
               ${settings.website ? `<p style="margin:2px 0 0; color:#555; font-size:14px;">Website: ${GH.escapeHtml(settings.website)}</p>` : ''}
             </div>
             <div style="text-align:right;">
-              <h2 style="margin:0; color:#D4AF37; font-size:28px; text-transform:uppercase;">Quotation</h2>
-              <p style="margin:5px 0 0; font-size:14px;"><strong>Quote #:</strong> ${quote.id}</p>
+              <h2 style="margin:0; color:#D4AF37; font-size:28px; text-transform:uppercase;">${isContract ? 'Contract Agreement' : 'Quotation'}</h2>
+              <p style="margin:5px 0 0; font-size:14px;"><strong>${isContract ? 'Contract' : 'Quote'} #:</strong> ${quote.id}</p>
               <p style="margin:2px 0 0; font-size:14px;"><strong>Date:</strong> ${Fmt.dateTime(quote.date)}</p>
             </div>
           </div>
@@ -642,17 +653,31 @@ const Quotations = (() => {
               </tr>
             </thead>
             <tbody>
-              ${items.map(it => `
-                <tr style="border-bottom:1px solid #E2E8F0;">
-                  <td style="padding:12px; font-size:14px; vertical-align:top;">
-                    <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
-                    ${getCalcHtml(it)}
-                  </td>
-                  <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
-                  <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
-                  <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
-                </tr>
-              `).join('')}
+              ${(() => {
+                const materials = items.filter(it => it.type !== 'service');
+                const services = items.filter(it => it.type === 'service');
+                const renderRow = (it) => `
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:12px; font-size:14px; vertical-align:top;">
+                      <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
+                      ${getCalcHtml(it)}
+                    </td>
+                    <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
+                    <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
+                    <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
+                  </tr>
+                `;
+                let html = '';
+                if (materials.length) {
+                  html += `<tr><td colspan="4" style="padding:12px; font-weight:800; font-size:14px; background:#F1F5F9; color:#1E3A8A;">📦 Materials</td></tr>`;
+                  html += materials.map(renderRow).join('');
+                }
+                if (services.length) {
+                  html += `<tr><td colspan="4" style="padding:12px; font-weight:800; font-size:14px; background:#F1F5F9; color:#1E3A8A;">🛠️ Labor & Services</td></tr>`;
+                  html += services.map(renderRow).join('');
+                }
+                return html;
+              })()}
             </tbody>
           </table>
 
@@ -662,14 +687,19 @@ const Quotations = (() => {
               ${quote.discount ? `<tr><td style="padding:8px; font-size:14px; color:#D64545;">Discount:</td><td style="padding:8px; text-align:right; font-size:14px; font-weight:bold; color:#D64545;">-${Fmt.money(quote.discount)}</td></tr>` : ''}
               ${quote.tax ? `<tr><td style="padding:8px; font-size:14px; color:#555;">Tax:</td><td style="padding:8px; text-align:right; font-size:14px; font-weight:bold;">${Fmt.money(quote.tax)}</td></tr>` : ''}
               <tr style="border-top:2px solid #1E3A8A; border-bottom:2px solid #1E3A8A; background:#F8FAFC;">
-                <td style="padding:12px 8px; font-size:18px; font-weight:900; color:#1E3A8A;">Estimated Total:</td>
                 <td style="padding:12px 8px; text-align:right; font-size:18px; font-weight:900; color:#1E3A8A;">${Fmt.money(quote.total)}</td>
               </tr>
             </table>
           </div>
           <div style="margin-top:50px; padding-top:20px; border-top:1px solid #E2E8F0; font-size:12px; color:#777; text-align:center;">
             ${quote.notes ? `<p style="margin:0 0 10px;"><strong>Note:</strong> ${GH.escapeHtml(quote.notes)}</p>` : ''}
-            <p style="margin:0;">This is a quotation and not a final invoice. Prices are subject to change.</p>
+            ${isContract && quote.terms ? `
+              <div style="text-align:left; margin-bottom:20px; padding:15px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px;">
+                <h4 style="margin:0 0 10px; color:#1E3A8A; font-size:14px;">Terms & Conditions</h4>
+                <div style="white-space:pre-wrap; font-size:13px; color:#333; line-height:1.5;">${GH.escapeHtml(quote.terms)}</div>
+              </div>
+            ` : ''}
+            <p style="margin:0;">This is a ${isContract ? 'contract agreement' : 'quotation and not a final invoice'}. Prices are subject to change.</p>
             <p style="margin:5px 0 0;">Software Developed By: D POS Technologies - 03286575000</p>
           </div>
         </div>
@@ -677,10 +707,26 @@ const Quotations = (() => {
     `;
 
     GH.$('#quote-view').innerHTML = thermalHtml + a4Html + `
-      <button class="btn btn-primary btn-block" style="margin-top:20px; font-weight:800; font-size:15px; background:linear-gradient(135deg, var(--c-primary), #2563EB); border:none;" onclick="Quotations.convertToBill(${quote.id})">🔄 Convert to Official Bill</button>
+      ${isContract ? `
+        <div style="margin-top:20px; padding:15px; background:var(--c-bg); border-radius:12px; border:1px solid var(--c-line);">
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:8px;">
+            <span>Billed: ${Fmt.money(quote.billedAmount || 0)}</span>
+            <span>Remaining: ${Fmt.money(quote.total - (quote.billedAmount || 0))}</span>
+          </div>
+          <div style="height:10px; background:#e2e8f0; border-radius:5px; overflow:hidden;">
+            <div style="height:100%; width:${Math.min(100, ((quote.billedAmount || 0) / (quote.total || 1)) * 100)}%; background:linear-gradient(90deg, var(--c-primary), #2563EB); border-radius:5px;"></div>
+          </div>
+        </div>
+      ` : ''}
+      ${quote.status === 'pending' ? `<button class="btn btn-primary btn-block" style="margin-top:20px; font-weight:800; font-size:15px;" onclick="Quotations.openMakeContract(${quote.id})">📝 Make Contract</button>` : ''}
+      ${(quote.status === 'contract' || quote.status === 'converted') ? `<button class="btn btn-primary btn-block" style="margin-top:20px; font-weight:800; font-size:15px; background:linear-gradient(135deg, var(--c-primary), #2563EB); border:none;" onclick="Quotations.convertToBill(${quote.id})">🔄 Convert to Official Bill</button>` : ''}
+      ${(quote.status === 'contract' || quote.status === 'converted') ? `<button class="btn btn-outline btn-block text-success" style="margin-top:10px; border-color:var(--c-success);" onclick="Contracts.toggleStatus(${quote.id}, '${quote.status}')">✅ Mark as Completed</button>` : ''}
+      ${quote.status === 'completed' ? `<button class="btn btn-outline btn-block" style="margin-top:20px;" onclick="Contracts.toggleStatus(${quote.id}, '${quote.status}')">Undo Completed Status</button>` : ''}
       <button class="btn btn-outline btn-block" style="margin-top:10px;" onclick="window.print()">Print (Thermal)</button>
       <button class="btn btn-brass btn-block" style="margin-top:10px;" onclick="Quotations.downloadA4Pdf(${quote.id})">Download Professional A4 PDF</button>
     `;
+
+    if (isContract) GH.$('#quote-top-title').textContent = 'Contract Details';
 
     const a4Wrapper = GH.$('#a4-wrapper');
     const a4Node = GH.$('#a4-preview-node');
@@ -767,24 +813,96 @@ const Quotations = (() => {
   }
 
   async function convertToBill(quoteId) {
-    const ok = await UI.confirm({
-      title: 'Convert to Bill?',
-      text: 'This will load all items from this quotation into a new Bill ready for checkout.',
-      confirmText: 'Convert Now'
-    });
-    if (!ok) return;
+    const quote = await Repo.getQuotation(Number(quoteId));
+    const remaining = quote.total - (quote.billedAmount || 0);
+    const amt = await UI.prompt(`Enter amount to bill (Remaining: ${Fmt.money(remaining)}):`, remaining.toString(), 'number');
+    if (!amt) return;
+    
+    const aVal = parseFloat(amt);
+    if (isNaN(aVal) || aVal <= 0 || aVal > remaining) { 
+      UI.error('Invalid amount. Enter a value between 1 and ' + remaining); 
+      return; 
+    }
+    
+    const pVal = (aVal / quote.total) * 100;
     try {
-      await db.quotations.update(Number(quoteId), { status: 'converted' });
-      UI.success('Quotation converted');
-      Router.navigate(`/billing/new?quoteId=${quoteId}`);
+      UI.success('Bill generated from contract');
+      Router.navigate(`/billing/new?quoteId=${quoteId}&pct=${pVal.toFixed(6)}`);
     } catch (e) {
       UI.error('Could not convert quotation');
     }
   }
 
+  async function openMakeContract(quoteId) {
+    const quote = await Repo.getQuotation(Number(quoteId));
+    
+    if (!quote || !quote.customerId) {
+      const customers = await Repo.listCustomers();
+      const body = UI.openSheet(`
+        <div class="sheet-title">Select Customer
+          <button class="icon-btn" onclick="UI.closeSheet()">✕</button>
+        </div>
+        <div style="margin-bottom:12px; font-size:13px; color:var(--c-ink-soft);">
+          A contract must be assigned to a specific customer. Please select one:
+        </div>
+        <div class="search-bar" style="margin-bottom:12px;"><input type="text" id="pick-cust-search" placeholder="Search…" /></div>
+        <div id="pick-cust-list" style="max-height:50vh; overflow-y:auto;">
+          ${customers.map(c => `<div class="list-item card-tap" data-id="${c.id}"><div class="avatar">${GH.initials(c.name)}</div><div class="li-body"><div class="li-title">${GH.escapeHtml(c.name)}</div><div class="li-sub">${GH.escapeHtml(c.phone || '')}</div></div></div>`).join('') || '<div class="empty-state"><p>No customers yet.</p></div>'}
+        </div>
+      `);
+      
+      body.querySelector('#pick-cust-list').addEventListener('click', async (e) => {
+        const item = e.target.closest('[data-id]'); if (!item) return;
+        const custId = Number(item.dataset.id);
+        UI.closeSheet();
+        UI.loading('Assigning customer...');
+        await db.quotations.update(quote.id, { customerId: custId });
+        UI.closeLoading();
+        await renderDetail({ id: quote.id });
+        openMakeContract(quote.id);
+      });
+      
+      body.querySelector('#pick-cust-search').addEventListener('input', GH.debounce((e) => {
+        const q = e.target.value.toLowerCase();
+        Array.from(body.querySelectorAll('#pick-cust-list .list-item')).forEach(el => {
+          const text = el.textContent.toLowerCase();
+          el.style.display = text.includes(q) ? 'flex' : 'none';
+        });
+      }, 150));
+      return;
+    }
+
+    const settings = await Repo.getSettings();
+    const defaultTerms = settings.contractTermsDefault || '';
+    
+    const body = UI.openSheet(`
+      <div class="sheet-title">Make Contract Agreement<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
+      <div style="margin-bottom:14px; font-size:13px; color:var(--c-ink-soft);">
+        Convert this quotation into an official contract. You can modify the terms below for this specific customer before finalizing.
+      </div>
+      <div class="field">
+        <label>Terms &amp; Conditions</label>
+        <textarea id="contract-terms" style="min-height:120px;">${GH.escapeHtml(defaultTerms)}</textarea>
+      </div>
+      <button class="btn btn-primary btn-block" id="save-contract-btn">Finalize Contract</button>
+    `);
+    
+    body.querySelector('#save-contract-btn').addEventListener('click', async () => {
+      const terms = body.querySelector('#contract-terms').value;
+      try {
+        await db.quotations.update(Number(quoteId), { status: 'contract', terms });
+        UI.closeSheet();
+        UI.success('Contract finalized');
+        renderDetail({ id: quoteId });
+      } catch (e) {
+        UI.error('Could not save contract');
+      }
+    });
+  }
+
   return {
     renderList, renderDetail, renderNew, pickCustomer, clearCustomer, openManualAdd, openSaveSheet,
-    openScanner, closeScanner, addProductToCart, openCartDrawer, downloadA4Pdf, sharePdf, executeShare, convertToBill
+    openScanner, closeScanner, addProductToCart, openCartDrawer, downloadA4Pdf, sharePdf, executeShare, convertToBill, openMakeContract
   };
 })();
 

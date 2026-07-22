@@ -132,17 +132,31 @@ const BillView = (() => {
               </tr>
             </thead>
             <tbody>
-              ${items.map(it => `
-                <tr style="border-bottom:1px solid #E2E8F0;">
-                  <td style="padding:12px; font-size:14px; vertical-align:top;">
-                    <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
-                    ${getCalcHtml(it)}
-                  </td>
-                  <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
-                  <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
-                  <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
-                </tr>
-              `).join('')}
+              ${(() => {
+                const materials = items.filter(it => it.type !== 'service');
+                const services = items.filter(it => it.type === 'service');
+                const renderRow = (it) => `
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:12px; font-size:14px; vertical-align:top;">
+                      <div style="font-weight:700;">${GH.escapeHtml(it.name)}</div>
+                      ${getCalcHtml(it)}
+                    </td>
+                    <td style="padding:12px; text-align:center; font-size:14px; vertical-align:top;">${it.qty} <span style="font-size:11px; color:#777;">${GH.escapeHtml(it.unit || 'pc')}</span></td>
+                    <td style="padding:12px; text-align:right; font-size:14px; vertical-align:top;">${Fmt.money(it.price)} <span style="font-size:11px; color:#777;">/${GH.escapeHtml(it.unit || 'pc')}</span></td>
+                    <td style="padding:12px; text-align:right; font-size:14px; font-weight:bold; vertical-align:top;">${Fmt.money(it.price * it.qty)}</td>
+                  </tr>
+                `;
+                let html = '';
+                if (materials.length) {
+                  html += `<tr><td colspan="4" style="padding:12px; font-weight:800; font-size:14px; background:#F1F5F9; color:#1E3A8A;">📦 Materials</td></tr>`;
+                  html += materials.map(renderRow).join('');
+                }
+                if (services.length) {
+                  html += `<tr><td colspan="4" style="padding:12px; font-weight:800; font-size:14px; background:#F1F5F9; color:#1E3A8A;">🛠️ Labor & Services</td></tr>`;
+                  html += services.map(renderRow).join('');
+                }
+                return html;
+              })()}
             </tbody>
           </table>
 

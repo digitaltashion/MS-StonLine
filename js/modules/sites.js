@@ -55,6 +55,12 @@ const Sites = (() => {
     if (!site) { root.innerHTML = `<div class="screen empty-state"><h3>Site not found</h3></div>`; return; }
     const customer = await Repo.getCustomer(site.customerId);
     const bills = (await Repo.listBills()).filter(b => b.siteId === id);
+    const expenses = (await Repo.listExpenses()).filter(e => e.siteId === id);
+    const siteContracts = (await Repo.listQuotations()).filter(q => q.siteId === id && ['contract', 'completed', 'converted'].includes(q.status));
+
+    const totalBilled = bills.reduce((s, b) => s + b.total, 0);
+    const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+    const netProfit = totalBilled - totalExpenses;
 
     GH.$('#site-edit-btn').onclick = () => openForm(site, site.customerId);
 
@@ -65,14 +71,23 @@ const Sites = (() => {
         <div class="text-soft">${GH.escapeHtml(site.workType || 'Work type not set')}</div>
         <div class="divider"></div>
         <div style="display:flex; justify-content:space-around;">
-          <div><div class="text-faint" style="font-size:11.5px;">Area</div><div style="font-weight:800;">${site.areaSqft ? site.areaSqft + ' sq ft' : '—'}</div></div>
-          <div><div class="text-faint" style="font-size:11.5px;">Owner</div><div style="font-weight:800;">${customer ? GH.escapeHtml(customer.name) : '—'}</div></div>
+          <div><div class="text-faint" style="font-size:11.5px;">Billed</div><div style="font-weight:800; color:var(--c-primary);">${Fmt.money(totalBilled)}</div></div>
+          <div><div class="text-faint" style="font-size:11.5px;">Expenses</div><div style="font-weight:800; color:var(--c-danger);">${Fmt.money(totalExpenses)}</div></div>
+          <div><div class="text-faint" style="font-size:11.5px;">Profit</div><div style="font-weight:800; color:var(--c-success);">${Fmt.money(netProfit)}</div></div>
         </div>
         ${site.notes ? `<div class="divider"></div><div class="text-soft" style="font-size:13px; text-align:left;">${GH.escapeHtml(site.notes)}</div>` : ''}
       </div>
 
       ${customer ? `<button class="btn btn-outline btn-block" style="margin-top:14px;" onclick="Router.navigate('/customers/${customer.id}')">View Owner Profile</button>` : ''}
       <button class="btn btn-primary btn-block" style="margin-top:10px;" onclick="Router.navigate('/billing/new?customerId=${site.customerId}&siteId=${site.id}')">Bill This Site</button>
+
+      <div class="section-title"><span>Contracts</span></div>
+      ${siteContracts.length ? siteContracts.map(c => `
+        <div class="list-item card-tap" onclick="Router.navigate('/quotations/${c.id}')">
+          <div class="avatar" style="background:rgba(47,158,99,0.1); color:#2f9e63;">🤝</div>
+          <div class="li-body"><div class="li-title">Contract #${c.id}</div><div class="li-sub">${Fmt.date(c.date)}</div></div>
+          <div class="li-trail"><div class="li-amount">${Fmt.money(c.total)}</div></div>
+        </div>`).join('') : `<div class="empty-state" style="padding:20px 8px;"><p>No contracts for this site yet.</p></div>`}
 
       <div class="section-title"><span>Billing history</span></div>
       ${bills.length ? bills.map(b => `

@@ -283,6 +283,9 @@ const Repo = {
       await db.payments.add({ billId, customerId: bill.customerId, amount, method, date: Date.now() });
     });
   },
+  async getPaymentsForCustomer(customerId) {
+    return db.payments.where('customerId').equals(Number(customerId)).toArray();
+  },
   async listBills({ from, to } = {}) {
     let coll = db.bills.orderBy('date');
     let arr = await coll.toArray();
@@ -318,7 +321,8 @@ const Repo = {
       s = {
         id: 1, shopName: 'MS StoneLine', logo: '', address: '', phone: '',
         receiptFooter: 'Thank you for your business!', currency: 'PKR',
-        taxDefault: 0, licenseKey: '', licenseValid: false, licenseActivatedAt: null
+        taxDefault: 0, licenseKey: '', licenseValid: false, licenseActivatedAt: null,
+        contractTermsDefault: '1. 50% advance payment is required.\n2. Material breakage during labor is at client risk.\n3. Validity of this contract is 15 days.'
       };
       await db.settings.put(s);
     }

@@ -9,7 +9,7 @@ const Employees = (() => {
     root.innerHTML = `
       <div class="topbar" id="topbar">
         <button class="icon-btn" onclick="Router.navigate('/dashboard')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
-        <h1>Employees</h1>
+        <h1>Labor / Staff</h1>
         <button class="icon-btn" onclick="Employees.openForm()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
       <div class="screen">
@@ -126,7 +126,7 @@ const Employees = (() => {
     root.innerHTML = `
       <div class="topbar" id="topbar">
         <button class="icon-btn" onclick="Router.navigate('/employees')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
-        <h1>Employee Profile</h1>
+        <h1>Labor Profile</h1>
         <button class="icon-btn" id="edit-emp-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
       </div>
       <div class="screen" id="emp-view"></div>
@@ -180,7 +180,7 @@ const Employees = (() => {
             <div class="avatar" style="background:${isAddition ? 'rgba(34,197,94,0.1)' : 'rgba(249,115,22,0.1)'}; color:${isAddition ? '#22c55e' : '#f97316'};">${icon}</div>
             <div class="li-body">
               <div class="li-title">${title}</div>
-              <div class="li-sub">${Fmt.date(l.date)}</div>
+              <div class="li-sub">${Fmt.date(l.date)}${l.siteId ? ' (Site Expense)' : ''}</div>
             </div>
             <div style="text-align:right;">
               <div style="font-weight:800; font-size:14px; color:${isAddition ? 'var(--c-primary)' : 'var(--c-danger)'};">${isAddition ? '+' : '-'}${Fmt.money(l.amount)}</div>
@@ -192,7 +192,8 @@ const Employees = (() => {
     `;
   }
 
-  function openLedgerForm(employeeId, defaultType = 'payment') {
+  async function openLedgerForm(employeeId, defaultType = 'payment') {
+    const sites = await Repo.listAllSites();
     const body = UI.openSheet(`
       <div class="sheet-title">New Entry<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
       <form id="ledger-form">
@@ -203,6 +204,13 @@ const Employees = (() => {
             <option value="advance" ${defaultType === 'advance' ? 'selected' : ''}>Advance Payment (Reduces Payable)</option>
             <option value="wage" ${defaultType === 'wage' ? 'selected' : ''}>Add Daily Wage (Increases Payable)</option>
             <option value="salary" ${defaultType === 'salary' ? 'selected' : ''}>Add Monthly Salary (Increases Payable)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Link to Project / Site (Optional)</label>
+          <select name="siteId">
+            <option value="">-- No Site (General) --</option>
+            ${sites.map(s => `<option value="${s.id}">${GH.escapeHtml(s.address)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
@@ -223,10 +231,21 @@ const Employees = (() => {
       const data = Object.fromEntries(fd.entries());
       data.amount = GH.toNum(data.amount, 0);
       data.employeeId = employeeId;
+      data.siteId = data.siteId ? Number(data.siteId) : null;
       data.date = new Date(data.date).getTime();
       
       UI.loading('Saving…');
       await Repo.addLedgerEntry(data);
+      if (data.siteId && (data.type === 'wage' || data.type === 'payment')) {
+        // Automatically log this as a site expense to calculate true site profitability
+        await Repo.saveExpense({
+          category: 'Salaries',
+          amount: data.amount,
+          date: data.date,
+          siteId: data.siteId,
+          notes: 'Labor/Staff: ' + (await Repo.getEmployee(employeeId)).name
+        });
+      }
       UI.closeLoading();
       UI.closeSheet();
       UI.toast('Entry saved');

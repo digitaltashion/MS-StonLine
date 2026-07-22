@@ -107,11 +107,12 @@ const Customers = (() => {
     `;
     window.onscroll = () => GH.$('#topbar').classList.toggle('raised', window.scrollY > 4);
 
-    const [customer, sites, bills, balance] = await Promise.all([
-      Repo.getCustomer(id), Repo.listSitesForCustomer(id), Repo.listBills(), Repo.customerBalance(id)
+    const [customer, sites, bills, quotes, balance] = await Promise.all([
+      Repo.getCustomer(id), Repo.listSitesForCustomer(id), Repo.listBills(), Repo.listQuotations(), Repo.customerBalance(id)
     ]);
     if (!customer) { root.innerHTML = `<div class="screen empty-state"><h3>Customer not found</h3></div>`; return; }
     const custBills = bills.filter(b => b.customerId === id);
+    const custContracts = quotes.filter(q => q.customerId === id && ['contract', 'completed', 'converted'].includes(q.status));
 
     GH.$('#cust-edit-btn').onclick = () => openForm(customer);
 
@@ -134,9 +135,21 @@ const Customers = (() => {
         <button class="btn btn-primary btn-block" onclick="Router.navigate('/billing/new?customerId=${id}')">New Bill</button>
         <button class="btn btn-outline btn-block" onclick="Sites.openForm(null, ${id})">Add Site</button>
       </div>
+      <button class="btn btn-brass btn-block" style="margin-top:10px;" onclick="Customers.downloadLedgerPdf(${id})">Download Ledger PDF</button>
 
       <div class="section-title"><span>Sites</span></div>
       ${sites.length ? sites.map(siteCardHtml).join('') : `<div class="empty-state" style="padding:20px 8px;"><p>No sites added yet.</p></div>`}
+
+      <div class="section-title"><span>Contracts</span></div>
+      ${custContracts.length ? custContracts.map(c => `
+        <div class="list-item card-tap" onclick="Router.navigate('/quotations/${c.id}')">
+          <div class="avatar" style="background:rgba(47,158,99,0.1); color:#2f9e63;">🤝</div>
+          <div class="li-body">
+            <div class="li-title">Contract #${c.id}</div>
+            <div class="li-sub">${Fmt.date(c.date)}</div>
+          </div>
+          <div class="li-trail"><div class="li-amount">${Fmt.money(c.total)}</div></div>
+        </div>`).join('') : `<div class="empty-state" style="padding:20px 8px;"><p>No contracts yet.</p></div>`}
 
       <div class="section-title"><span>Billing history</span></div>
       ${custBills.length ? custBills.map(billRowHtml).join('') : `<div class="empty-state" style="padding:20px 8px;"><p>No bills yet.</p></div>`}
@@ -181,7 +194,88 @@ const Customers = (() => {
     Router.navigate('/customers');
   }
 
-  return { renderList, renderDetail, openForm, remove };
+  async function downloadLedgerPdf(id) {
+    UI.loading('Generating Ledger…');
+    try {
+      const [customer, bills, payments, settings] = await Promise.all([
+        Repo.getCustomer(id),
+        Repo.listBills(),
+        Repo.getPaymentsForCustomer(id),
+        Repo.getSettings()
+      ]);
+      const custBills = bills.filter(b => b.customerId === id);
+      
+      let events = [];
+      for (const b of custBills) {
+        events.push({ date: b.date, desc: 'Bill #' + b.id, debit: b.total, credit: 0 });
+      }
+      for (const p of payments) {
+        let desc = 'Payment Received';
+        if (p.method) desc += ' (' + p.method + ')';
+        events.push({ date: p.date, desc, debit: 0, credit: p.amount });
+      }
+      events.sort((a, b) => a.date - b.date);
+
+      let running = 0;
+      const tableData = events.map(ev => {
+        running += ev.debit - ev.credit;
+        return [
+          Fmt.date(ev.date),
+          ev.desc,
+          ev.debit > 0 ? Fmt.money(ev.debit) : '',
+          ev.credit > 0 ? Fmt.money(ev.credit) : '',
+          Fmt.money(running)
+        ];
+      });
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ format: 'a4' });
+      
+      doc.setFontSize(22);
+      doc.setTextColor(30, 58, 138);
+      doc.text(settings.shopName || 'MS StoneLine', 14, 20);
+      
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(settings.address || '', 14, 26);
+      doc.text('Phone: ' + (settings.phone || ''), 14, 31);
+      
+      doc.setFontSize(16);
+      doc.setTextColor(0);
+      doc.text('Customer Account Ledger', 14, 45);
+      
+      doc.setFontSize(11);
+      doc.text('Name: ' + customer.name, 14, 52);
+      doc.text('Phone: ' + (customer.phone || 'N/A'), 14, 57);
+      doc.text('Date Generated: ' + Fmt.date(Date.now()), 14, 62);
+      
+      doc.autoTable({
+        startY: 70,
+        head: [['Date', 'Description', 'Billed (Debit)', 'Paid (Credit)', 'Balance']],
+        body: tableData,
+        headStyles: { fillColor: [30, 58, 138] },
+        styles: { fontSize: 10, cellPadding: 3 },
+        columnStyles: {
+          2: { halign: 'right' },
+          3: { halign: 'right', textColor: [47, 158, 99] },
+          4: { halign: 'right', fontStyle: 'bold' }
+        }
+      });
+      
+      const finalY = doc.lastAutoTable.finalY || 70;
+      doc.setFontSize(12);
+      doc.text('Total Outstanding Balance: ' + Fmt.money(running), 14, finalY + 15);
+      
+      doc.save('Ledger-' + customer.name.replace(/ /g, '_') + '.pdf');
+      UI.closeLoading();
+    } catch (e) {
+      console.error(e);
+      UI.closeLoading();
+      UI.error('Could not generate ledger');
+    }
+  }
+
+  return { renderList, renderDetail, openForm, remove, downloadLedgerPdf };
 })();
 
 window.Customers = Customers;

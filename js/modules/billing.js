@@ -11,9 +11,10 @@ const Billing = (() => {
   let scannerInstance = null;
   let taxPct = 0;
   let discountAmt = 0;
+  let currentQuoteId = null;
 
   function resetState() {
-    cart = []; selectedCustomer = null; selectedSite = null; discountAmt = 0;
+    cart = []; selectedCustomer = null; selectedSite = null; discountAmt = 0; currentQuoteId = null;
   }
 
   async function renderNew(params = {}) {
@@ -68,20 +69,23 @@ const Billing = (() => {
     fuse = new Fuse(allProducts, { keys: ['name', 'barcode'], threshold: 0.3 });
 
     if (params.quoteId) {
-      const quote = await Repo.getQuotation(Number(params.quoteId));
+      currentQuoteId = Number(params.quoteId);
+      const quote = await Repo.getQuotation(currentQuoteId);
       if (quote) {
         if (quote.customerId) selectedCustomer = await Repo.getCustomer(quote.customerId);
         if (quote.siteId) selectedSite = await Repo.getSite(quote.siteId);
         discountAmt = quote.discount || 0;
         if (quote.tax !== undefined) taxPct = quote.tax;
         const qItems = await Repo.getQuotationItems(quote.id);
+        const pct = params.pct ? parseFloat(params.pct) / 100 : 1;
         cart = qItems.map(it => ({
           productId: it.productId || null,
           name: it.name,
           price: it.price,
-          qty: it.qty,
+          qty: Number((it.qty * pct).toFixed(2)),
           discount: it.discount || 0,
           unit: it.unit || 'pc',
+          type: it.type || 'material',
           calcDetails: it.calcDetails || null
         }));
       }
@@ -184,7 +188,7 @@ const Billing = (() => {
 
   function addProductToCart(productId) {
     const p = allProducts.find(pr => pr.id === productId);
-    cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit });
+    cart.push({ productId: p.id, name: p.name, price: p.price, qty: 1, discount: 0, unit: p.unit, type: p.type || 'material' });
     GH.haptic(6);
     updateFloatingCart();
     UI.toast(`Added ${allProducts.find(pr => pr.id === productId).name} to cart`);
@@ -205,17 +209,25 @@ const Billing = (() => {
             <input name="qty" id="manual-qty-input" type="number" step="0.01" value="1" min="0.01" />
           </div>
         </div>
-        <div class="field"><label>Unit</label>
-          <select name="unit" id="manual-unit-input">
-            <option value="pc">Piece (pc)</option>
-            <option value="sqft">SqFt</option>
-            <option value="sqm">SqM (Meter)</option>
-            <option value="box">Box</option>
-            <option value="bag">Bag / Bori</option>
-            <option value="rft">Rft (Running Foot)</option>
-            <option value="kg">Kg</option>
-            <option value="job">Job / Lumpsum</option>
-          </select>
+        <div class="field-row">
+          <div class="field"><label>Unit</label>
+            <select name="unit" id="manual-unit-input">
+              <option value="pc">Piece (pc)</option>
+              <option value="sqft">SqFt</option>
+              <option value="sqm">SqM (Meter)</option>
+              <option value="box">Box</option>
+              <option value="bag">Bag / Bori</option>
+              <option value="rft">Rft (Running Foot)</option>
+              <option value="kg">Kg</option>
+              <option value="job">Job / Lumpsum</option>
+            </select>
+          </div>
+          <div class="field"><label>Type</label>
+            <select name="type">
+              <option value="service">Service / Labor</option>
+              <option value="material">Material</option>
+            </select>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary btn-block">Add to Bill</button>
       </form>`);
@@ -233,7 +245,7 @@ const Billing = (() => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const d = Object.fromEntries(fd.entries());
-      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', calcDetails: pendingCalcDetails });
+      cart.push({ productId: null, name: d.name, price: GH.toNum(d.price), qty: GH.toNum(d.qty, 1), discount: 0, unit: d.unit || 'pc', type: d.type || 'service', calcDetails: pendingCalcDetails });
       UI.closeSheet();
       updateFloatingCart();
       UI.toast(`Added manual item: ${d.name}`);
@@ -481,13 +493,22 @@ const Billing = (() => {
     const bill = {
       customerId: selectedCustomer ? selectedCustomer.id : null,
       siteId: selectedSite ? selectedSite.id : null,
+      quoteId: currentQuoteId,
       date: Date.now(),
       subtotal, discount: discountAmt, tax: taxAmt, total,
       paid, balance, status, paymentMethod: method, paidNow: paid,
       notes: GH.$('#bill-notes') ? GH.$('#bill-notes').value : ''
     };
-    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, discount: l.discount || 0, calcDetails: l.calcDetails || null }));
+    const items = cart.map(l => ({ productId: l.productId, name: l.name, price: l.price, qty: l.qty, unit: l.unit, type: l.type || 'material', discount: l.discount || 0, calcDetails: l.calcDetails || null }));
     const billId = await Repo.createBill(bill, items);
+    
+    if (currentQuoteId) {
+      const q = await Repo.getQuotation(currentQuoteId);
+      if (q) {
+        const newBilled = (q.billedAmount || 0) + total;
+        await db.quotations.update(currentQuoteId, { billedAmount: newBilled });
+      }
+    }
     UI.closeLoading();
     UI.closeSheet();
     UI.success('Bill saved');

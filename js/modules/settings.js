@@ -38,6 +38,11 @@ const SettingsPage = (() => {
           </div>
           <div class="field"><label>Default tax %</label><input name="taxDefault" type="number" value="${s.taxDefault || 0}" /></div>
         </div>
+        
+        <div class="divider" style="margin:16px 0;"></div>
+        <div class="section-title" style="margin-bottom:12px; font-size:14px;"><span>Contract Defaults</span></div>
+        <div class="field"><label>Terms &amp; Conditions (Contract Agreement)</label><textarea name="contractTermsDefault" style="min-height:80px;">${GH.escapeHtml(s.contractTermsDefault || '')}</textarea></div>
+        
         <button type="submit" class="btn btn-primary btn-block">Save Settings</button>
       </form>
 

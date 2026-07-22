@@ -47,11 +47,19 @@ const Expenses = (() => {
 
   async function openForm(id = null) {
     const existing = id ? (await Repo.listExpenses()).find(e => e.id === id) : null;
+    const sites = await Repo.listAllSites();
+    
     const body = UI.openSheet(`
       <div class="sheet-title">${existing ? 'Edit Expense' : 'Add Expense'}<button class="icon-btn" onclick="UI.closeSheet()">✕</button></div>
       <form id="exp-form">
         <div class="field"><label>Category</label>
           <select name="category">${CATEGORIES.map(c => `<option ${existing?.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Project / Site (Optional)</label>
+          <select name="siteId">
+            <option value="">-- No Site --</option>
+            ${sites.map(s => `<option value="${s.id}" ${existing?.siteId == s.id ? 'selected' : ''}>${GH.escapeHtml(s.address)}</option>`).join('')}
+          </select>
         </div>
         <div class="field"><label>Amount</label><input required name="amount" type="number" step="0.01" value="${existing ? existing.amount : ''}" placeholder="0.00" /></div>
         <div class="field"><label>Date</label><input name="date" type="date" value="${dayjs(existing ? existing.date : Date.now()).format('YYYY-MM-DD')}" /></div>
@@ -65,6 +73,7 @@ const Expenses = (() => {
       const fd = new FormData(e.target);
       const data = Object.fromEntries(fd.entries());
       data.amount = GH.toNum(data.amount, 0);
+      data.siteId = data.siteId ? Number(data.siteId) : null;
       data.date = new Date(data.date).getTime();
       if (existing) data.id = existing.id;
       await Repo.saveExpense(data);

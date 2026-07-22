@@ -70,6 +70,19 @@ const Dashboard = (() => {
           <div class="stat-value text-brass">${Fmt.money(stats.monthSalaries || 0)}</div>
         </div>
       </div>
+      
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px;">
+        <button class="btn btn-outline" style="height:auto; padding:16px; border-radius:16px; border:1px solid var(--c-line); text-align:left; display:flex; flex-direction:column; gap:8px;" onclick="Router.navigate('/quotations')">
+          <div style="font-size:24px;">📝</div>
+          <div style="font-weight:800; color:var(--c-ink);">Quotations</div>
+          <div style="font-size:11px; color:var(--c-ink-soft); font-weight:normal;">Pending estimates</div>
+        </button>
+        <button class="btn btn-outline" style="height:auto; padding:16px; border-radius:16px; border:1px solid rgba(47,158,99,0.3); background:rgba(47,158,99,0.05); text-align:left; display:flex; flex-direction:column; gap:8px;" onclick="Router.navigate('/contracts')">
+          <div style="font-size:24px;">🤝</div>
+          <div style="font-weight:800; color:#2f9e63;">Contracts</div>
+          <div style="font-size:11px; color:var(--c-ink-soft); font-weight:normal;">Active agreements</div>
+        </button>
+      </div>
 
       <div class="section-title">
         <span>Low stock alerts</span>
