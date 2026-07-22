@@ -87,8 +87,8 @@ const BillView = (() => {
     `;
 
     const a4Html = `
-      <div class="screen-only" style="display:flex; justify-content:center; margin-bottom:20px; overflow:hidden;">
-        <div id="a4-preview-node" style="width:800px; padding:40px; background:#fff; font-family:'Inter', sans-serif; color:#333; position:relative; min-height:1131px; zoom: calc(min(1, (100vw - 32px) / 800)); box-shadow:0 10px 25px rgba(0,0,0,0.1); border-radius:8px;">
+      <div id="a4-wrapper" class="screen-only" style="margin:0 auto 20px auto; overflow:hidden; position:relative;">
+        <div id="a4-preview-node" style="width:800px; padding:40px; background:#fff; font-family:'Inter', sans-serif; color:#333; position:absolute; top:0; left:0; min-height:1131px; transform-origin:top left; box-shadow:0 10px 25px rgba(0,0,0,0.1); border-radius:8px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #1E3A8A; padding-bottom:20px; margin-bottom:30px;">
             <div>
               <h1 style="color:#1E3A8A; margin:0; font-size:36px; font-weight:900; letter-spacing:1px;">${GH.escapeHtml(settings.shopName || 'MS StoneLine')}</h1>
@@ -176,6 +176,20 @@ const BillView = (() => {
       <button class="btn btn-brass btn-block" style="margin-top:10px;" onclick="BillView.downloadA4Pdf(${bill.id})">Download Professional A4 PDF</button>
     `;
 
+    const a4Wrapper = GH.$('#a4-wrapper');
+    const a4Node = GH.$('#a4-preview-node');
+    if (a4Wrapper && a4Node) {
+      const applyScale = () => {
+        const cw = a4Wrapper.parentElement.clientWidth;
+        const scale = Math.min(1, Math.max(0.3, (cw - 32) / 800));
+        a4Node.style.transform = `scale(${scale})`;
+        a4Wrapper.style.width = `${800 * scale}px`;
+        a4Wrapper.style.height = `${a4Node.offsetHeight * scale}px`;
+      };
+      setTimeout(applyScale, 50);
+      window.addEventListener('resize', applyScale);
+    }
+
     GH.$('#share-btn').addEventListener('click', () => sharePdf(bill.id));
   }
 
@@ -219,11 +233,11 @@ const BillView = (() => {
 
   async function buildA4Pdf(billId) {
     const node = GH.$('#a4-preview-node');
-    const oldZoom = node.style.zoom;
-    node.style.zoom = '1';
+    const oldTransform = node.style.transform;
+    node.style.transform = 'none';
     await new Promise(r => setTimeout(r, 50));
     const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff' });
-    node.style.zoom = oldZoom;
+    node.style.transform = oldTransform;
     const imgData = canvas.toDataURL('image/jpeg', 0.95);
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
