@@ -216,6 +216,13 @@ const CalculatorModal = (() => {
       const applyBtn = container.querySelector('#calc-apply-btn');
       if (applyBtn) applyBtn.addEventListener('click', () => {
         let calcDetails = null;
+        
+        const grossArea = addRows.reduce((sum, r) => sum + (GH.toNum(r.length,0) * GH.toNum(r.width,0)), 0);
+        const netDeductions = subRows.reduce((sum, r) => sum + (GH.toNum(r.length,0) * GH.toNum(r.width,0)), 0);
+        const baseNet = Math.max(0, grossArea - netDeductions);
+        const wastageSqft = baseNet * (wastagePct / 100);
+        const currentFinalTotal = Math.round((baseNet + wastageSqft) * 100) / 100;
+        
         if (container.querySelector('#calc-append-check')?.checked) {
           calcDetails = {
             areas: addRows.filter(r => r.length && r.width).map(r => ({ label: r.label, l: r.length, w: r.width })),
@@ -225,7 +232,7 @@ const CalculatorModal = (() => {
         }
         UI.closeSheet();
         if (typeof onApply === 'function') {
-          onApply(finalTotal, calcDetails);
+          onApply(currentFinalTotal, calcDetails);
         }
       });
     }

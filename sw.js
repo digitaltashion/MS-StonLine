@@ -8,7 +8,7 @@
 
 importScripts('https://storage.googleapis.com/workbox-cdn/releases/7.1.0/workbox-sw.js');
 
-const APP_VERSION = 'msstoneline-v8';
+const APP_VERSION = 'msstoneline-v10';
 
 if (workbox) {
   workbox.core.setCacheNameDetails({ prefix: APP_VERSION });

@@ -75,6 +75,34 @@ const Products = (() => {
       const vlist = GH.virtualList({ container: listEl, items: list, itemHeight: 74, renderItem: rowHtml });
       currentVirtualUpdate = vlist.update;
     };
+    
+    // Seed initial Pakistani market products if empty
+    if (products.length === 0 && !localStorage.getItem('msl_seeded_pk')) {
+      const demoProds = [
+        { name: "Sunny White Marble", category: "Marble", price: 65, type: "material", unit: "sqft", icon: "🪨", trackStock: true, stock: 1000 },
+        { name: "Boti Sina Marble", category: "Marble", price: 85, type: "material", unit: "sqft", icon: "🪨", trackStock: true, stock: 800 },
+        { name: "Ziarat White Marble", category: "Marble", price: 250, type: "material", unit: "sqft", icon: "🪨", trackStock: true, stock: 500 },
+        { name: "Verona Marble", category: "Marble", price: 95, type: "material", unit: "sqft", icon: "🪨", trackStock: true, stock: 600 },
+        { name: "Master Tile 24x24", category: "Tiles", price: 1800, type: "material", unit: "box", icon: "🔲", trackStock: true, stock: 150 },
+        { name: "Sonex Tile 24x24", category: "Tiles", price: 1750, type: "material", unit: "box", icon: "🔲", trackStock: true, stock: 200 },
+        { name: "Time Ceramics 12x24", category: "Tiles", price: 1200, type: "material", unit: "box", icon: "🔲", trackStock: true, stock: 300 },
+        { name: "Stile 24x48", category: "Tiles", price: 3200, type: "material", unit: "box", icon: "🔲", trackStock: true, stock: 100 },
+        { name: "Bond / Tile Glue (Kastar)", category: "Adhesives", price: 850, type: "material", unit: "bag", icon: "📦", trackStock: true, stock: 50 },
+        { name: "Tile Grout (Any Color)", category: "Adhesives", price: 150, type: "material", unit: "pc", icon: "🛍️", trackStock: true, stock: 200 },
+        { name: "Tile Spacers 2mm", category: "Accessories", price: 120, type: "material", unit: "pc", icon: "✖️", trackStock: true, stock: 100 },
+        { name: "Marble Installation", category: "Labor", price: 35, type: "service", unit: "sqft", icon: "🛠️", trackStock: false },
+        { name: "Tile Installation", category: "Labor", price: 45, type: "service", unit: "sqft", icon: "🛠️", trackStock: false },
+        { name: "Skirting Installation", category: "Labor", price: 20, type: "service", unit: "rft", icon: "🛠️", trackStock: false },
+        { name: "Marble Polish", category: "Labor", price: 25, type: "service", unit: "sqft", icon: "✨", trackStock: false }
+      ];
+      for (const p of demoProds) {
+        p.barcode = generateCode();
+        await Repo.saveProduct(p);
+      }
+      localStorage.setItem('msl_seeded_pk', '1');
+      products = await Repo.listProducts();
+    }
+    
     draw(products);
 
     GH.$('#prod-search').addEventListener('input', GH.debounce((e) => {
@@ -156,7 +184,11 @@ const Products = (() => {
         <input type="hidden" name="type" id="type-hidden" value="${type}" />
         <input type="hidden" name="trackStock" id="trackstock-hidden" value="${type === 'material' ? '1' : ''}" />
         <input type="hidden" name="icon" id="icon-hidden" value="${existing?.icon || ICONS[0]}" />
-        <button type="submit" class="btn btn-primary btn-block">${existing ? 'Save Changes' : 'Add Item'}</button>
+        
+        <div style="display:flex; gap:12px; margin-top:12px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">${existing ? 'Save Changes' : 'Add Item'}</button>
+          ${existing ? `<button type="button" class="btn btn-outline" style="color:var(--c-danger); border-color:var(--c-danger-soft); flex:1;" onclick="Products.deleteProduct(${existing.id})">Delete Item</button>` : ''}
+        </div>
       </form>
     `);
 
@@ -228,7 +260,17 @@ const Products = (() => {
     return 'MSL' + Math.floor(100000 + Math.random() * 899999);
   }
 
-  return { renderList, openForm };
+  async function deleteProduct(id) {
+    if (!await UI.confirm({ title: 'Delete Item?', text: 'Are you sure you want to delete this product? It will not be available for future bills.', confirmText: 'Delete', isDanger: true })) return;
+    try {
+      await db.products.delete(id);
+      UI.closeSheet();
+      UI.success('Item deleted');
+      renderList();
+    } catch (e) { UI.error('Could not delete item'); }
+  }
+
+  return { renderList, openForm, deleteProduct, generateCode };
 })();
 
 window.Products = Products;

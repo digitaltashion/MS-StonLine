@@ -539,20 +539,20 @@ const Quotations = (() => {
     function getCalcHtml(it) {
       if (!it.calcDetails) return '';
       const c = it.calcDetails;
-      let html = '<div style="margin-top:8px; padding:10px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:8px; font-size:11.5px; color:#334155; line-height:1.6;">';
+      let html = '<div style="margin-top:4px; padding:8px 12px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:6px; font-size:11.5px; color:#1e293b; line-height:1.5;">';
       
       if (c.areas && c.areas.length) {
-        html += '<div style="color:#0369A1; font-weight:700;">Areas</div>';
-        html += c.areas.map(a => `<div style="padding-left:36px; color:#0F172A;">${GH.escapeHtml(a.label||'Area')} = ${a.l}h * ${a.w} w = ${GH.toNum((GH.toNum(a.l)*GH.toNum(a.w)).toFixed(2))} sq ft</div>`).join('');
+        html += '<div>Areas</div>';
+        html += c.areas.map(a => `<div style="padding-left:36px;">${GH.escapeHtml(a.label||'Area')} = ${a.l}h * ${a.w} w = ${GH.toNum((GH.toNum(a.l)*GH.toNum(a.w)).toFixed(2))} sq ft</div>`).join('');
       }
       if (c.deducts && c.deducts.length) {
-        html += '<div style="color:#B91C1C; font-weight:700; margin-top:4px;">Deduction</div>';
-        html += c.deducts.map(d => `<div style="padding-left:36px; color:#475569;">${GH.escapeHtml(d.label||'Door/Cut')} = ${d.l}h * ${d.w} w = ${GH.toNum((GH.toNum(d.l)*GH.toNum(d.w)).toFixed(2))} sq ft</div>`).join('');
+        html += '<div>Deduction</div>';
+        html += c.deducts.map(d => `<div style="padding-left:36px;">${GH.escapeHtml(d.label||'Door/Cut')} = ${d.l}h * ${d.w} w = ${GH.toNum((GH.toNum(d.l)*GH.toNum(d.w)).toFixed(2))} sq ft</div>`).join('');
       }
       if (c.waste) {
-        html += `<div style="padding-left:36px; color:#D97706; margin-top:4px;">Wastage: +${c.waste}%</div>`;
+        html += `<div style="padding-left:36px;">Wastage = +${c.waste}%</div>`;
       }
-      html += `<div style="padding-left:36px; margin-top:4px; color:#1E293B; font-weight:700;">Total Sq Ft = ${it.qty}</div>`;
+      html += `<div style="padding-left:36px;">Total Sq Ft = ${it.qty}</div>`;
       html += '</div>';
       return html;
     }
